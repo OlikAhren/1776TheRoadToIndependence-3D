@@ -1,0 +1,70 @@
+// A small colonial state house at each colony capital. Philadelphia (Independence
+// Hall, where the Committee of Five sits) is grander, with a gold bell tower.
+import * as THREE from 'three'
+import { useMemo } from 'react'
+import { COLONIES } from './mapData'
+import { heightAt, toWorld } from './terrain'
+
+const WALL = new THREE.MeshStandardMaterial({ color: '#efe4c8', roughness: 0.85 })
+const ROOF = new THREE.MeshStandardMaterial({ color: '#3a2a22', roughness: 0.8 })
+const BRICK = new THREE.MeshStandardMaterial({ color: '#8a4b38', roughness: 0.9 })
+const GOLD = new THREE.MeshStandardMaterial({ color: '#d9a82a', roughness: 0.35, metalness: 0.6 })
+
+/** A pitched roof: a triangular prism along X, base on y = 0. */
+function roofGeometry(w: number, d: number, h: number) {
+  const shape = new THREE.Shape()
+  shape.moveTo(-d / 2, 0); shape.lineTo(d / 2, 0); shape.lineTo(0, h); shape.closePath()
+  const g = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false })
+  g.translate(0, 0, -w / 2)
+  g.rotateY(Math.PI / 2) // extrude axis -> X
+  return g
+}
+
+function StateHouse({ position, grand }: { position: [number, number, number]; grand: boolean }) {
+  const s = grand ? 1.3 : 1
+  const w = 3.0 * s, d = 1.8 * s, wallH = 1.3 * s, roofH = 0.8 * s
+  const roofGeo = useMemo(() => roofGeometry(w + 0.3, d + 0.3, roofH), [w, d, roofH])
+  return (
+    <group position={position}>
+      <mesh position={[0, wallH / 2, 0]} material={WALL} castShadow receiveShadow>
+        <boxGeometry args={[w, wallH, d]} />
+      </mesh>
+      <mesh position={[0, wallH, 0]} geometry={roofGeo} material={ROOF} castShadow />
+      {/* chimney */}
+      <mesh position={[w * 0.33, wallH + roofH * 0.55, 0]} material={BRICK} castShadow>
+        <boxGeometry args={[0.28 * s, 0.9 * s, 0.28 * s]} />
+      </mesh>
+      {/* cupola / bell tower */}
+      <mesh position={[0, wallH + roofH + 0.3 * s, 0]} material={WALL} castShadow>
+        <boxGeometry args={[0.55 * s, 0.6 * s, 0.55 * s]} />
+      </mesh>
+      <mesh position={[0, wallH + roofH + 0.6 * s + 0.4 * s, 0]} material={grand ? GOLD : ROOF} castShadow>
+        <coneGeometry args={[0.46 * s, 0.8 * s, 4]} />
+      </mesh>
+      {grand && (
+        <>
+          {/* extra gold-capped bell stage so Independence Hall reads from afar */}
+          <mesh position={[0, wallH + roofH + 1.25 * s + 0.45, 0]} material={GOLD} castShadow>
+            <sphereGeometry args={[0.18 * s, 8, 6]} />
+          </mesh>
+          <mesh position={[0, wallH + roofH + 0.9 * s + 0.9, 0]} material={GOLD} castShadow>
+            <cylinderGeometry args={[0.03, 0.03, 0.6, 5]} />
+          </mesh>
+        </>
+      )}
+    </group>
+  )
+}
+
+export default function StateHouses() {
+  const houses = useMemo(() => Object.entries(COLONIES).map(([name, shape]) => {
+    const [u, v] = shape.capital
+    const [wx, wz] = toWorld(u, v)
+    return { name, pos: [wx, heightAt(u, v) - 0.05, wz] as [number, number, number] }
+  }), [])
+  return (
+    <group>
+      {houses.map((h) => <StateHouse key={h.name} position={h.pos} grand={h.name === 'Pennsylvania'} />)}
+    </group>
+  )
+}

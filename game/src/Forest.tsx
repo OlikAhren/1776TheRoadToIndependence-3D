@@ -4,7 +4,7 @@
 import React from 'react'
 import * as THREE from 'three'
 import { useMemo } from 'react'
-import { buildHeightField, toWorld, GRID } from './terrain'
+import { buildHeightField, toWorld, heightAt, isLandAt, RIDGE, distanceToPolyline, colonyAt, MAP_U0, MAP_U1, MAP_V0, MAP_V1 } from './terrain'
 import { COLONIES } from './mapData'
 
 function mulberry32(seed: number) {
@@ -73,30 +73,32 @@ function mergeGeometries(geoms: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return out
 }
 
-export default function Forest({ count = 1400 }: { count?: number }) {
+export default function Forest({ count = 600 }: { count?: number }) {
   const { geometry, matrices } = useMemo(() => {
-    const field = buildHeightField()
+    buildHeightField()
     const rand = mulberry32(424242)
     const treeGeo = makeTreeGeometry()
     const matrices: THREE.Matrix4[] = []
     const dummy = new THREE.Object3D()
 
-    // Capital clearings, so markers are not buried in trees.
+    // Capital clearings, so the state houses are not buried in trees.
     const capitals = Object.values(COLONIES).map((c) => c.capital)
 
     let tries = 0
-    while (matrices.length < count && tries < count * 40) {
+    while (matrices.length < count && tries < count * 200) {
       tries++
-      const u = rand()
-      const v = rand()
-      const i = Math.min(field.size - 1, Math.round(u * GRID))
-      const j = Math.min(field.size - 1, Math.round(v * GRID))
-      const idx = j * field.size + i
-      if (field.land[idx] < 0.5) continue
-      const h = field.heights[idx]
-      if (h < 1.2 || h > 15) continue // no trees on beaches or bare peaks
-      // Thin the forest with noise so it has clearings.
-      if (rand() > 0.35 + Math.min(0.6, h / 18)) continue
+      // Candidates are drawn over the whole extended sheet.
+      const u = MAP_U0 + rand() * (MAP_U1 - MAP_U0)
+      const v = MAP_V0 + rand() * (MAP_V1 - MAP_V0)
+      if (!isLandAt(u, v)) continue
+      const h = heightAt(u, v)
+      if (h < 1.0 || h > 8) continue // no trees on beaches or bare peaks
+      // Concentrate trees along the mountain range: near-certain within 0.10 of
+      // the RIDGE, rare elsewhere.
+      const nearRidge = distanceToPolyline(u, v, RIDGE) < 0.10
+      if (rand() > (nearRidge ? 0.95 : 0.06)) continue
+      // Colony interiors stay sparse (but not empty).
+      if (colonyAt(u, v) && rand() > 0.2) continue
       let tooClose = false
       for (const [cu, cv] of capitals) {
         if (Math.hypot(cu - u, cv - v) < 0.028) { tooClose = true; break }
@@ -104,7 +106,7 @@ export default function Forest({ count = 1400 }: { count?: number }) {
       if (tooClose) continue
 
       const [wx, wz] = toWorld(u, v)
-      const scale = 0.72 + rand() * 0.7 + Math.min(0.45, h / 34)
+      const scale = 0.72 + rand() * 0.7 + Math.min(0.3, h / 20)
       dummy.position.set(wx, h - 0.15, wz)
       dummy.rotation.y = rand() * Math.PI * 2
       dummy.scale.set(scale * (0.85 + rand() * 0.3), scale, scale * (0.85 + rand() * 0.3))

@@ -1,4 +1,4 @@
-// The whole scene: terrain, ocean, forest, markers and the rider, lit like a
+// The whole scene: terrain, ocean, mountains, forest, borders, labels, state houses and riders, lit like a
 // lit model on an old map table.
 import { useMemo } from 'react'
 import * as THREE from 'three'
@@ -6,30 +6,17 @@ import { EffectComposer, Bloom, SMAA, Vignette } from '@react-three/postprocessi
 import Terrain from './Terrain'
 import Ocean from './Ocean'
 import Forest from './Forest'
-import { ColonyMarkers, CommitteeOfFive } from './Markers'
-import PostalRider from './PostalRider'
+import Mountains from './Mountains'
+import ColonyBorders from './ColonyBorders'
+import MapLabels from './MapLabels'
+import StateHouses from './StateHouses'
+import Riders from './Riders'
 import { makeLandMask } from './landMask'
-import { toWorld } from './terrain'
-import { COLONIES } from './mapData'
 
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.72, 0.42).normalize()
 
 export default function GameScene() {
   const landMask = useMemo(() => makeLandMask(), [])
-
-  const committeePosition = useMemo(() => {
-    const pa = COLONIES['Pennsylvania'].capital
-    const [wx, wz] = toWorld(pa[0], pa[1])
-    return [wx, 0, wz] as [number, number, number]
-  }, [])
-
-  // A mail route: Philadelphia -> New York -> New Haven -> Philadelphia.
-  const riderRoute = useMemo<[number, number][]>(() => [
-    COLONIES['Pennsylvania'].capital,
-    COLONIES['New York'].capital,
-    COLONIES['Connecticut'].capital,
-    COLONIES['New Jersey'].capital,
-  ], [])
 
   return (
     <>
@@ -42,10 +29,10 @@ export default function GameScene() {
         shadow-mapSize={[2048, 2048]}
         shadow-camera-near={20}
         shadow-camera-far={520}
-        shadow-camera-left={-170}
-        shadow-camera-right={170}
-        shadow-camera-top={220}
-        shadow-camera-bottom={-220}
+        shadow-camera-left={-300}
+        shadow-camera-right={300}
+        shadow-camera-top={380}
+        shadow-camera-bottom={-380}
         shadow-bias={-0.0006}
         shadow-normalBias={0.06}
       />
@@ -57,10 +44,12 @@ export default function GameScene() {
 
       <Ocean landMask={landMask} sunDir={SUN_DIR} />
       <Terrain />
-      <Forest count={1500} />
-      <ColonyMarkers />
-      <CommitteeOfFive position={committeePosition} />
-      <PostalRider route={riderRoute} />
+      <ColonyBorders />
+      <Mountains />
+      <Forest count={600} />
+      <MapLabels />
+      <StateHouses />
+      <Riders />
 
       {/* Post-processing: a gentle bloom on the sun glint, SMAA edges, and a
           vignette that frames the map like an old document. */}

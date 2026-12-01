@@ -3,7 +3,13 @@
 import * as THREE from 'three'
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { MAP_W, MAP_D, MAP_U0, MAP_U1, MAP_V0, MAP_V1 } from './terrain'
+import { MAP_W, MAP_D, MAP_U0, MAP_U1, MAP_V0, MAP_V1, WATER_Y, GRID_U0, GRID_U1, GRID_V0, GRID_V1 } from './terrain'
+
+// The water plane spans the sheet's width and depth but is stretched far to the
+// east, so the Atlantic never ends. Its west edge sits on the sheet's west edge.
+const EAST_EXTENT = 1500
+const OCEAN_W = MAP_W / 2 + EAST_EXTENT
+const OCEAN_CX = (EAST_EXTENT - MAP_W / 2) / 2
 
 const vertexShader = /* glsl */`
   varying vec2 vUv;
@@ -29,6 +35,10 @@ const fragmentShader = /* glsl */`
   uniform float uMapU1;
   uniform float uMapV0;
   uniform float uMapV1;
+  uniform float uGridU0;
+  uniform float uGridU1;
+  uniform float uGridV0;
+  uniform float uGridV1;
 
   // World XZ -> normalised map UV, matching toMap() in terrain.ts.
   vec2 toMapUv(vec2 worldXZ) {
@@ -43,8 +53,11 @@ const fragmentShader = /* glsl */`
   }
 
   void main() {
-    // Sample the land mask so the water knows where the coast is.
-    vec2 maskUv = toMapUv(vWorld.xz);
+    // Sample the land mask so the water knows where the coast is. The mask
+    // texture is generated over the height-field grid, which reaches further
+    // than the mapping reference, so convert world -> normalised map -> grid UV.
+    vec2 mapN = toMapUv(vWorld.xz);
+    vec2 maskUv = vec2((mapN.x - uGridU0) / (uGridU1 - uGridU0), (mapN.y - uGridV0) / (uGridV1 - uGridV0));
     float land = texture2D(uLandMask, maskUv).r;
 
     float w = wave(vWorld.xz * 0.35, uTime);
@@ -83,6 +96,10 @@ export default function Ocean({ landMask, sunDir }: { landMask: THREE.Texture; s
       uMapU1: { value: MAP_U1 },
       uMapV0: { value: MAP_V0 },
       uMapV1: { value: MAP_V1 },
+      uGridU0: { value: GRID_U0 },
+      uGridU1: { value: GRID_U1 },
+      uGridV0: { value: GRID_V0 },
+      uGridV1: { value: GRID_V1 },
     }),
     [landMask, sunDir],
   )
@@ -92,8 +109,8 @@ export default function Ocean({ landMask, sunDir }: { landMask: THREE.Texture; s
   })
 
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.9, 0]} receiveShadow>
-      <planeGeometry args={[MAP_W, MAP_D, 1, 1]} />
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[OCEAN_CX, WATER_Y, 0]} receiveShadow>
+      <planeGeometry args={[OCEAN_W, MAP_D, 1, 1]} />
       <shaderMaterial ref={matRef} args={[{ uniforms, vertexShader, fragmentShader }]} />
     </mesh>
   )

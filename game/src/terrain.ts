@@ -8,9 +8,32 @@
 // silhouette matches the historical map rather than being a rectangle.
 import { COLONIES } from './mapData'
 
-export const MAP_W = 220
-export const MAP_D = 300
+// The visible sheet in normalised source-map space. It extends well beyond the
+// colonies (u 0.508..0.712, v 0.05..0.80) so there is land to the north and west,
+// and the Atlantic to the east. MAP_W / MAP_D keep the world scale ~261 units per
+// normalised unit on both axes: 0.70 * 261.4 = 183 and 1.15 * 260.9 = 300.
+export const MAP_U0 = -0.05
+export const MAP_U1 = 0.95
+export const MAP_V0 = -0.45
+export const MAP_V1 = 1.0
+export const MAP_W = 261
+export const MAP_D = 378
 export const GRID = 384 // vertices per side -> ~294k triangles, smooth at any zoom
+
+// The height-field GRID reaches further than the mapping reference above. The
+// camera can see the far north-west corner of the frame, so the mesh has to
+// continue well past the colonies in every direction; otherwise the edge of the
+// sheet cuts a diagonal line across the sky.
+export const GRID_U0 = -0.30
+export const GRID_U1 = 0.95
+export const GRID_V0 = -0.75
+export const GRID_V1 = 1.05
+
+/** Sea floor height, and the water surface the Ocean plane sits at (see Ocean.tsx). */
+export const SEA_FLOOR = -1.2
+export const WATER_Y = -0.4
+/** Lowest land height; keeps all land above the water and above the backdrop paper. */
+export const LAND_MIN = 0.6
 
 export interface HeightField {
   size: number
@@ -20,7 +43,7 @@ export interface HeightField {
 }
 
 // The Appalachian ridge, traced through the map in normalised space.
-const RIDGE: [number, number][] = [
+export const RIDGE: [number, number][] = [
   [0.455, 0.180], [0.435, 0.250], [0.420, 0.320], [0.408, 0.390],
   [0.398, 0.460], [0.390, 0.530], [0.378, 0.600], [0.362, 0.665], [0.345, 0.725],
 ]
@@ -28,7 +51,7 @@ const RIDGE: [number, number][] = [
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
 /** Distance from a point to a polyline, in normalised space. */
-function distanceToPolyline(px: number, pz: number, line: [number, number][]): number {
+export function distanceToPolyline(px: number, pz: number, line: [number, number][]): number {
   let best = Infinity
   for (let i = 0; i < line.length - 1; i++) {
     const [ax, az] = line[i]
@@ -124,11 +147,15 @@ const noise = makeNoise(20260704)
  * that latitude. That keeps the silhouette honest to the reference map instead
  * of leaving the colonies as separate islands.
  */
-const EAST_EDGE_SAMPLES = 900
+const EAST_EDGE_SAMPLES = 1200
 const eastEdgeCache = new Float32Array(EAST_EDGE_SAMPLES)
+/** How fast the coast drifts east going north (Maine / Nova Scotia) and west going south. */
+const NORTH_DRIFT = 0.35
+const SOUTH_DRIFT = 0.45
 {
+  const vAt = (s: number) => GRID_V0 + (s / (EAST_EDGE_SAMPLES - 1)) * (GRID_V1 - GRID_V0)
   for (let s = 0; s < EAST_EDGE_SAMPLES; s++) {
-    const v = s / (EAST_EDGE_SAMPLES - 1)
+    const v = vAt(s)
     let edge = 0
     for (const shape of Object.values(COLONIES)) {
       // Walk the polygon edges and keep the furthest east crossing at this latitude.
@@ -143,60 +170,113 @@ const eastEdgeCache = new Float32Array(EAST_EDGE_SAMPLES)
     }
     eastEdgeCache[s] = edge
   }
+  // Extend the coast beyond the colonies so the land never ends in a cut edge:
+  // north of the first colony row it keeps going (drifting a little east), south of
+  // the last it carries on south-west. Gaps inside the span are forward-filled.
+  let s0 = 0
+  while (s0 < EAST_EDGE_SAMPLES && eastEdgeCache[s0] <= 0) s0++
+  let s1 = EAST_EDGE_SAMPLES - 1
+  while (s1 > 0 && eastEdgeCache[s1] <= 0) s1--
+  for (let s = s0 + 1; s <= s1; s++) if (eastEdgeCache[s] <= 0) eastEdgeCache[s] = eastEdgeCache[s - 1]
+  for (let s = 0; s < s0; s++) eastEdgeCache[s] = eastEdgeCache[s0] + (vAt(s0) - vAt(s)) * NORTH_DRIFT
+  for (let s = s1 + 1; s < EAST_EDGE_SAMPLES; s++) eastEdgeCache[s] = eastEdgeCache[s1] - (vAt(s) - vAt(s1)) * SOUTH_DRIFT
+  // Smooth the coastline. Raw polygon crossings can produce one-sample spikes
+  // (a narrow sliver of land poking into the sea, e.g. off the Chesapeake), so
+  // blur the cache along the coast before it is used.
+  const smoothed = new Float32Array(EAST_EDGE_SAMPLES)
+  const W = 9
+  for (let s = 0; s < EAST_EDGE_SAMPLES; s++) {
+    let sum = 0
+    let n = 0
+    for (let k = -W; k <= W; k++) {
+      const q = s + k
+      if (q < 0 || q >= EAST_EDGE_SAMPLES) continue
+      sum += eastEdgeCache[q]
+      n++
+    }
+    smoothed[s] = sum / n
+  }
+  eastEdgeCache.set(smoothed)
+
+  // The coastline north and south of the colonies is generated, so give it a
+  // natural wobble instead of a ruler-straight line. The wobble fades in away
+  // from the colonies so nothing shifts where the real coastline starts.
+  for (let s = 0; s < EAST_EDGE_SAMPLES; s++) {
+    const v = vAt(s)
+    const fade = v < 0.05
+      ? Math.min(1, Math.max(0, (0.05 - v) / 0.12))
+      : v > 0.80
+        ? Math.min(1, Math.max(0, (v - 0.80) / 0.12))
+        : 0
+    if (fade <= 0) continue
+    const jitter = Math.sin(v * 41.3) * 0.011 + Math.sin(v * 97.7 + 1.3) * 0.006 + Math.sin(v * 17.1) * 0.009
+    eastEdgeCache[s] += jitter * fade
+  }
 }
 
-/** The coastline x at a given latitude, interpolated between samples. */
-function eastEdgeAt(v: number): number {
-  const x = Math.max(0, Math.min(1, v)) * (EAST_EDGE_SAMPLES - 1)
+/** The coastline u at a given latitude, interpolated between samples. */
+export function eastEdgeAt(v: number): number {
+  const t = Math.max(0, Math.min(1, (v - GRID_V0) / (GRID_V1 - GRID_V0)))
+  const x = t * (EAST_EDGE_SAMPLES - 1)
   const i = Math.floor(x)
   const j = Math.min(EAST_EDGE_SAMPLES - 1, i + 1)
   const f = x - i
   return eastEdgeCache[i] * (1 - f) + eastEdgeCache[j] * f
 }
 
-/** Build the height field. Heights are in world units. */
+let cachedField: HeightField | null = null
+
+/** Build (once) the height field. Heights are in world units. Read-only for callers. */
 export function buildHeightField(): HeightField {
+  if (!cachedField) cachedField = computeHeightField()
+  return cachedField
+}
+
+/**
+ * The grid spans the whole EXTENDED sheet: vertex (i, j) is at normalised
+ * u = GRID_U0 + i/GRID * (GRID_U1 - GRID_U0), v likewise. Terrain.tsx uses the
+ * same mapping. toWorld() is a separate affine map and extrapolates past
+ * MAP_U0/MAP_V0, so the mesh can run beyond the reference window.
+ */
+export const gridU = (i: number) => GRID_U0 + (i / GRID) * (GRID_U1 - GRID_U0)
+export const gridV = (j: number) => GRID_V0 + (j / GRID) * (GRID_V1 - GRID_V0)
+
+function computeHeightField(): HeightField {
   const n = GRID + 1
   const heights = new Float32Array(n * n)
   const land = new Float32Array(n * n)
 
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
-      const u = i / GRID
-      const v = j / GRID
+      const u = gridU(i)
+      const v = gridV(j)
       const idx = j * n + i
 
-      // Land is everything west of the coastline. North of the colonies it stays
-      // land too (Quebec and Nova Scotia on the reference map); the sea is only
-      // the Atlantic to the east.
+      // Land is everything west of the coastline, which continues north and south
+      // of the colonies (see eastEdgeAt). The sea is only the Atlantic to the east.
       const edge = eastEdgeAt(v)
-      // Land runs west to the sheet edge, and north past the colonies into Canada.
-      const onLand = u <= edge || v < 0.035
+      const onLand = u <= edge
       land[idx] = onLand ? 1 : 0
-      if (!onLand) { heights[idx] = -8; continue }
+      if (!onLand) { heights[idx] = SEA_FLOOR; continue }
 
-      // Distance inland from the coast, used for the beach-to-interior ramp.
+      // 0 at the coast, 1 from 0.30 normalised units inland.
       const ridgeDist = distanceToPolyline(u, v, RIDGE)
-      const inland = Math.min(1, Math.max(0, (edge - u) / 0.30)) // 1 at the coast, 0 far inland
+      const inland = Math.min(1, Math.max(0, (edge - u) / 0.30))
 
-      // Base: a gentle rise away from the sea. The coast is held above the waterline
-      // so the ocean plane never cuts across the shoreline.
-      let h = 1.4 + (1 - inland) * 2.6
+      // Base: a very low, flat plain, ~1.0 at the coast and ~0.8 inland. Only the
+      // mountain glyphs (Mountains.tsx) carry the drama now.
+      let h = 1.0 - inland * 0.2
 
-      // The Appalachian ridge: a raised band along the traced line.
-      const ridge = Math.exp(-Math.pow(ridgeDist / 0.055, 2))
-      h += ridge * 21
-
+      // The Appalachian ridge: a gentle raised band along the traced line.
+      h += Math.exp(-Math.pow(ridgeDist / 0.055, 2)) * 4.0
       // A second, lower ridge further inland (the Blue Ridge).
-      const ridge2 = Math.exp(-Math.pow(Math.abs(ridgeDist - 0.085) / 0.035, 2))
-      h += ridge2 * 8
+      h += Math.exp(-Math.pow(Math.abs(ridgeDist - 0.085) / 0.035, 2)) * 1.6
 
-      // Fractal detail, damped near the water so beaches stay clean.
-      const detail = noise(u * 9.5, v * 9.5, 4)
-      h += detail * 3.2 * (0.35 + inland * 0.65)
-      h += noise(u * 24, v * 24, 3) * 1.1
+      // Gentle fractal detail, damped near the water so beaches stay clean.
+      h += noise(u * 9.5, v * 9.5, 4) * 1.2 * (0.35 + inland * 0.65)
+      h += noise(u * 24, v * 24, 3) * 0.5
 
-      heights[idx] = h < 0.35 ? 0.35 : h
+      heights[idx] = h < LAND_MIN ? LAND_MIN : h
     }
   }
 
@@ -225,15 +305,6 @@ export function buildHeightField(): HeightField {
   return { size: n, heights, land }
 }
 
-// The sheet shows only the coastal region, not the whole continent. These are the
-// normalised map bounds the sheet covers: from a little west of the colonies
-// (u = 0.40) out to the Atlantic (u = 1.0), and from the northern coast
-// (v = 0.0) down past Georgia (v = 0.85).
-export const MAP_U0 = 0.40
-export const MAP_U1 = 1.0
-export const MAP_V0 = 0.0
-export const MAP_V1 = 0.85
-
 /** World-space XZ for a normalised map coordinate. */
 export function toWorld(u: number, v: number): [number, number] {
   const wu = (u - MAP_U0) / (MAP_U1 - MAP_U0)
@@ -246,4 +317,26 @@ export function toMap(x: number, z: number): [number, number] {
   const wu = x / MAP_W + 0.5
   const wv = z / MAP_D + 0.5
   return [MAP_U0 + wu * (MAP_U1 - MAP_U0), MAP_V0 + wv * (MAP_V1 - MAP_V0)]
+}
+
+/** Bilinear terrain height at a normalised map coordinate (clamped to the sheet). */
+export function heightAt(u: number, v: number): number {
+  const f = buildHeightField()
+  const n = f.size
+  const gx = Math.max(0, Math.min(GRID - 1e-4, ((u - GRID_U0) / (GRID_U1 - GRID_U0)) * GRID))
+  const gy = Math.max(0, Math.min(GRID - 1e-4, ((v - GRID_V0) / (GRID_V1 - GRID_V0)) * GRID))
+  const i = Math.floor(gx), j = Math.floor(gy)
+  const fx = gx - i, fy = gy - j
+  const a = f.heights[j * n + i], b = f.heights[j * n + i + 1]
+  const c = f.heights[(j + 1) * n + i], d = f.heights[(j + 1) * n + i + 1]
+  return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+}
+
+/** True when the nearest grid vertex is land (not the Atlantic). */
+export function isLandAt(u: number, v: number): boolean {
+  const f = buildHeightField()
+  const i = Math.round(((u - GRID_U0) / (GRID_U1 - GRID_U0)) * GRID)
+  const j = Math.round(((v - GRID_V0) / (GRID_V1 - GRID_V0)) * GRID)
+  if (i < 0 || j < 0 || i > GRID || j > GRID) return false
+  return f.land[j * f.size + i] > 0.5
 }

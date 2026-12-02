@@ -205,6 +205,21 @@ const RIDGE_PX = [
 ]
 const ridge = RIDGE_PX.map(([x, y]) => toSheet([x, y]))
 
+// "British Territory" runs bottom-to-top (rotated 90 deg CCW) down the Carolinas, just WEST of
+// the Appalachian crest. Anchor in reference pixels; BRIT_LEN is the text length in world units
+// (it was 65.6 when horizontal in the far north).
+//
+// The crest drifts WEST as it runs south, and the peaks march 0.06-0.10 sheet units either side
+// of it, so a long vertical label placed anywhere near the crest crosses the peaks near its
+// southern end. This anchor sits ~6 world units clear of the outermost peak row across the whole
+// span of the text, and is still within the camera's pan limit (u >= 0.044).
+const BRIT_PX = [44, 1155]
+const BRIT_LEN = 104
+
+// The Gulf coast WEST of the sheet (tools/gulf-west.mjs, from Natural Earth). Closed ring in sheet
+// space; terrain.ts treats the part with u < 0 as land only inside this ring.
+const GULF_WEST = JSON.parse(fs.readFileSync(path.join(REF, 'gulf-west.json'), 'utf8')).ring
+
 const ts = `// GENERATED FILE - do not edit by hand.
 // Source: the owner's 1776-era reference map, traced by tools/emit-1776-map.mjs.
 // Sheet space: u = 0..1 west->east, v = 0..1 north->south, matching
@@ -229,7 +244,9 @@ export const COLONIES: ColonyOutline[] = ${JSON.stringify(colonies)}
 export const RIDGE: [number, number][] = ${JSON.stringify(ridge)}
 
 /** Where the big faded labels sit, in sheet space. */
-export const BRITISH_TERRITORY_LABEL = { u: ${(190 / CW).toFixed(5)}, v: ${(500 / CH).toFixed(5)}, width: ${(180 / CW * MAP_W).toFixed(1)} }
+export const BRITISH_TERRITORY_LABEL = { u: ${(BRIT_PX[0] / CW).toFixed(5)}, v: ${(BRIT_PX[1] / CH).toFixed(5)}, width: ${BRIT_LEN.toFixed(1)} }
+/** Land west of the sheet (u < 0): closed ring, sheet space, from the real US Gulf coast. */
+export const GULF_WEST_RING: [number, number][] = ${JSON.stringify(GULF_WEST)}
 export const ATLANTIC_LABEL = { u: ${(660 / CW).toFixed(5)}, v: ${(1180 / CH).toFixed(5)}, width: ${(210 / CW * MAP_W).toFixed(1)} }
 `
 fs.writeFileSync(path.join(ROOT, 'game', 'src', 'mapGeometry.ts'), ts)

@@ -22,9 +22,29 @@ const res = await page.evaluate(() => {
     else if (r > 140 && g < r*0.50 && b < r*0.50) k = 3
     else if (g > 80 && r < g*0.60 && b < g*0.65) k = 4
     else if (r > 170 && g > r*0.55 && b < g*0.55) k = 5
-    else if (mx - mn < 42 && mx > 110) k = 6
+    else if (mn > 225) k = 7                       // pure white: ocean lettering, leader arrows
+    else if (mx - mn < 42 && mx > 110) {
+      // Grey British-territory land is warm (r >= b). The anti-aliased fringe of the white
+      // ocean lettering is a cool blue-grey (b > r): it is water, not land, or every word in
+      // the sea becomes an island.
+      k = (b > r + 6) ? 8 : 6   // 8 = cool fringe; resolved below
+    }
     else if (mx > 200) k = 7
     cls[i] = k
+  }
+  // Resolve the cool-grey fringe (8): water if it sits over water, i.e. no colony colour nearby.
+  // (White lettering printed ON land keeps its land colour.)
+  {
+    const fix=new Uint8Array(W*H)
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      if(cls[y*W+x]!==8)continue
+      let col=0
+      for(let dy=-5;dy<=5&&!col;dy++)for(let dx=-5;dx<=5;dx++){const nx=x+dx,ny=y+dy
+        if(nx<0||ny<0||nx>=W||ny>=H)continue
+        const k=cls[ny*W+nx]; if(k===3||k===4||k===5){col=1;break}}
+      fix[y*W+x]=col?6:1
+    }
+    for(let i=0;i<W*H;i++) if(cls[i]===8) cls[i]=fix[i]
   }
   // barrier = black strokes (dilated 1px) so a thin line still separates regions
   // Dilate the black strokes by one pixel. Read from a separate source array:
@@ -43,6 +63,36 @@ const res = await page.evaluate(() => {
       const nx=x+dx, ny=y+dy
       if (nx<0||ny<0||nx>=W||ny>=H) continue
       dil[ny*W+nx]=1
+    }
+  }
+  // The stroke that separates Rhode Island from Connecticut / Massachusetts is BROKEN in the
+  // owner's drawing: its two halves stop ~10 px short of each other (see
+  // refs/reference-crops/ref-RI2.png), so the flood leaked from Massachusetts into the wedge.
+  // Close the gap LOCALLY: a morphological closing (dilate r, erode r) of the ink in a small
+  // window around the break only - never a carved polygon, never a long straight barrier.
+  {
+    const WX0=612,WX1=655,WY0=754,WY1=772,R=6
+    const inWin=(x,y)=>x>=WX0&&x<WX1&&y>=WY0&&y<WY1
+    const d2=new Uint8Array(W*H)
+    for(let y=WY0-R;y<WY1+R;y++)for(let x=WX0-R;x<WX1+R;x++){
+      if(!black[y*W+x])continue
+      for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++) if(dx*dx+dy*dy<=R*R) d2[(y+dy)*W+x+dx]=1
+    }
+    const closed=new Uint8Array(W*H)
+    for(let y=WY0;y<WY1;y++)for(let x=WX0;x<WX1;x++){
+      let all=1
+      for(let dy=-R;dy<=R&&all;dy++)for(let dx=-R;dx<=R;dx++) if(dx*dx+dy*dy<=R*R&&!d2[(y+dy)*W+x+dx]){all=0;break}
+      if(all)closed[y*W+x]=1
+    }
+    for(let y=WY0;y<WY1;y++)for(let x=WX0;x<WX1;x++) if(closed[y*W+x]&&inWin(x,y)) black[y*W+x]=1
+    for(let i=0;i<W*H;i++) dil[i]=0
+    for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+      if (!black[y*W+x]) continue
+      for (let dy=-2;dy<=2;dy++) for (let dx=-2;dx<=2;dx++) {
+        const nx=x+dx, ny=y+dy
+        if (nx<0||ny<0||nx>=W||ny>=H) continue
+        dil[ny*W+nx]=1
+      }
     }
   }
   const barrier = new Uint8Array(W*H)
@@ -153,56 +203,33 @@ const res = await page.evaluate(() => {
   }
   function chaikin(p,rounds){for(let r=0;r<rounds;r++){const q=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length]
     q.push([a[0]*0.75+b[0]*0.25,a[1]*0.75+b[1]*0.25]);q.push([a[0]*0.25+b[0]*0.75,a[1]*0.25+b[1]*0.75])}p=q}return p}
+  function isSimple(p){
+    const n=p.length
+    const ccw=(a,b,c)=>(c[1]-a[1])*(b[0]-a[0])-(b[1]-a[1])*(c[0]-a[0])
+    for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n]
+      for(let j=i+2;j<n;j++){ if(i===0&&j===n-1)continue
+        const c=p[j],d=p[(j+1)%n]
+        if(ccw(a,c,d)*ccw(b,c,d)<0&&ccw(a,b,c)*ccw(a,b,d)<0)return false }}
+    return true
+  }
   const DIAG=[]
-  // Rhode Island is the small wedge south of Massachusetts, and the line
-  // separating it from Connecticut is broken in the drawing, so the flood
-  // merges it into Massachusetts. Split it back out using the wedge's real
-  // corners (read off the reference at 8x zoom): Massachusetts loses that
-  // wedge, and the notch it leaves is Rhode Island's actual western edge.
-  {
-    const RI_TRI=[[636,752],[670,768],[646,789]]
-    const ma=colonies.find(c=>c.name==='Massachusetts')
-    if(ma&&ma.mask){
-      const riMask=new Uint8Array(W*H)
-      const inside=(x,y)=>{
-        const [ax,ay]=RI_TRI[0],[bx,by]=RI_TRI[1],[cx,cy]=RI_TRI[2]
-        const d1=(x-ax)*(by-ay)-(y-ay)*(bx-ax)
-        const d2=(x-bx)*(cy-by)-(y-by)*(cx-bx)
-        const d3=(x-cx)*(ay-cy)-(y-cy)*(ax-cx)
-        return !((d1<0||d2<0||d3<0)&&(d1>0||d2>0||d3>0))
-      }
-      for(let y=730;y<815;y++)for(let x=600;x<690;x++){
-        const i=y*W+x
-        if(!ma.mask[i])continue
-        if(inside(x,y)){riMask[i]=1;ma.mask[i]=0}
-      }
-      // keep the largest connected piece of the wedge (the flood may have
-      // carried red further inland through the same gap)
-      const seen=new Uint8Array(W*H), pieces=[]
-      for(let s2=0;s2<W*H;s2++){
-        if(!riMask[s2]||seen[s2])continue
-        const st=[s2];seen[s2]=1;const pix=[]
-        while(st.length){
-          const q=st.pop();pix.push(q);const x=q%W,y=(q/W)|0
-          for(const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){
-            if(nx<0||ny<0||nx>=W||ny>=H)continue
-            const m=ny*W+nx
-            if(riMask[m]&&!seen[m]){seen[m]=1;st.push(m)}
-          }
-        }
-        pieces.push(pix)
-      }
-      pieces.sort((a,b)=>b.length-a.length)
-      const kept=new Uint8Array(W*H)
-      if(pieces[0]) for(const q of pieces[0]) kept[q]=1
-      for(let i=0;i<W*H;i++) if(riMask[i]&&!kept[i]) ma.mask[i]=1
-      const ri=colonies.find(c=>c.name==='Rhode Island')
-      if(ri){ri.mask=kept
-        let n=0,sx=0,sy=0,x0=W,x1=0,y0=H,y1=0
-        for(let i=0;i<W*H;i++) if(kept[i]){const x=i%W,y=(i/W)|0;n++;sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
-        ri.n=n;ri.cx=sx/n;ri.cy=sy/n;ri.x0=x0;ri.x1=x1;ri.y0=y0;ri.y1=y1
-      }
+  // Printed lettering that runs into a colony's edge (the spaced letters along Georgia's southern
+  // border) leaves a notch in the flood: ink with the SAME colony directly above and below it.
+  // Fill such ink back into that colony (a stroke between two different colonies has different
+  // colonies on its two sides, so borders are untouched).
+  for (const col of colonies) {
+    if (!col.mask || col.name!=='Georgia') continue   // only Georgia carries lettering along its edge
+    const add=[]
+    for(let y=14;y<H-14;y++)for(let x=0;x<W;x++){
+      const i=y*W+x
+      if(col.mask[i]||cls[i]!==2)continue
+      let up=0,dn=0
+      for(let t=1;t<=14;t++){ if(col.mask[i-t*W]){up=1;break} if(cls[i-t*W]!==2&&0)break }
+      if(!up)continue
+      for(let t=1;t<=14;t++){ if(col.mask[i+t*W]){dn=1;break} if(cls[i+t*W]!==2&&0)break }
+      if(dn)add.push(i)
     }
+    for(const i of add)col.mask[i]=1
   }
   // The printed colony names are holes in each colony's fill. Fill them, or
   // the traced outline carries the lettering as an interior ring and the game
@@ -234,7 +261,17 @@ const res = await page.evaluate(() => {
     let outer=null,oa=-1
     for(const l of loops){const a=area(l);if(a>oa){oa=a;outer=l}}
     if(!outer){outColonies.push({name:col.name,error:'no contour',n:col.n,seed:col.seed,bbox:[col.x0,col.y0,col.x1,col.y1]});continue}
-    const smooth=rdp(chaikin(outer,3),1.2)
+    // The smoothed ring must be SIMPLE. Chaikin + RDP on a thin spur (Georgia's drawn hook)
+    // folds it into a there-and-back sliver that cancels its own winding and shows up as a hole.
+    // Walk down from heavy to light smoothing and keep the first ring with no crossing edges.
+    let smooth=null
+    for(const [rounds,eps] of [[3,1.2],[2,1.0],[2,0.6],[1,0.5],[1,0.3],[0,0.3],[0,0]]){
+      const cand=rounds?rdp(chaikin(outer,rounds),eps):(eps?rdp(outer,eps):outer)
+      if(isSimple(cand)){smooth=cand;break}
+    }
+    if(!smooth) smooth=outer
+    // tiny colonies (Rhode Island) lose their shape at the default tolerance
+    if(smooth.length<24&&col.n<1500){const c2=rdp(chaikin(outer,2),0.35);if(isSimple(c2))smooth=c2}
     const tracedArea=area(smooth)
     const expected=col.n
     outColonies.push({name:col.name,n:col.n,cx:col.cx,cy:col.cy,bbox:[col.x0,col.y0,col.x1,col.y1],
@@ -274,7 +311,36 @@ const res = await page.evaluate(() => {
       if(nx<0||ny<0||nx>=W||ny>=H)continue
       if(cls[ny*W+nx]===1){touchesWater=true}
     }
-    if(touchesWater) continue
+    const strokeInterior=()=>{
+      if(cls[i]!==2) return false
+      for(const [ax,ay] of [[1,0],[0,1],[1,1],[1,-1]]){
+        const side=(sg)=>{ for(let t=1;t<=10;t++){const nx=x+sg*ax*t,ny=y+sg*ay*t
+          if(nx<0||ny<0||nx>=W||ny>=H)return 0
+          const k=cls[ny*W+nx]
+          if(k===2||k===0)continue
+          return (k>=3&&k<=6)?1:0 } return 0 }
+        if(side(1)&&side(-1)) return true
+      }
+      return false
+    }
+    if(!touchesWater && strokeInterior()){ land[i]=1; continue }
+    if(touchesWater){
+      // Near the coast every stroke is within 2 px of water, so a blanket exemption left the
+      // owner's drawn border strokes as small holes. Fill the stroke when it is genuinely
+      // INTERIOR: across the stroke (some axis) coloured land continues on BOTH sides. A stroke that
+      // is the shoreline itself has water on one side along every axis and stays as it was.
+      if(cls[i]!==2) continue
+      let interior=false
+      for(const [ax,ay] of [[1,0],[0,1],[1,1],[1,-1]]){
+        const side=(sg)=>{ for(let t=1;t<=9;t++){const nx=x+sg*ax*t,ny=y+sg*ay*t
+          if(nx<0||ny<0||nx>=W||ny>=H)return 0
+          const k=cls[ny*W+nx]
+          if(k===2||k===0)continue
+          return (k>=3&&k<=6)?1:0 } return 0 }
+        if(side(1)&&side(-1)){interior=true;break}
+      }
+      if(!interior) continue
+    }
     let coloured=0
     for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
       const k=cls[(y+dy)*W+(x+dx)]

@@ -6,7 +6,7 @@
 // The mask is loaded asynchronously (loadMapField); everything else reads the
 // finished field through getMapField() after GameScene has waited for it.
 import * as THREE from 'three'
-import { COLONIES, RIDGE, MAP_W, MAP_D } from './mapGeometry'
+import { COLONIES, RIDGE, MAP_W, MAP_D, GULF_WEST_RING } from './mapGeometry'
 
 export { MAP_W, MAP_D }
 
@@ -428,6 +428,11 @@ function sampleBilinear(a: ArrayLike<number>, W: number, H: number, u: number, v
 
 const smooth01 = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c) }
 
+// The off-sheet Gulf shore as a world-space polyline (the ring minus its two straight closing sides),
+// so the land eases down to the lip at the coast instead of ending in a cliff.
+const GULF_COAST_WORLD: Pt[] = GULF_WEST_RING.slice(1, -2).map(([u, v]) => toWorld(u, v))
+const GULF_COAST_DIST = (x: number, z: number) => distanceToPolyline(x, z, GULF_COAST_WORLD)
+
 function computeHeights(f: MapField): Float32Array {
   const nx = GX + 1, nz = GZ + 1
   const heights = new Float32Array(nx * nz)
@@ -442,10 +447,13 @@ function computeHeights(f: MapField): Float32Array {
       // Outside the sheet: east of it is open Atlantic; WEST of it the land simply continues
       // (the mask has no data there, and clamping its edge column would leave water-coloured holes
       // wherever a lake touches the edge). North of the sheet is sea; south of it the edge row continues.
+      // West of the sheet the land ends on the real US Gulf coast (GULF_WEST_RING, from Natural Earth
+      // via tools/gulf-west.mjs); beyond it is open Gulf water that opens to the south-west.
       if (u > 1 || v < 0 || (u >= 0 && sampleBilinear(landF, f.W, f.H, u, v) <= 0.5)) { heights[j * nx + i] = SEA_FLOOR; continue }
+      if (u < 0 && !pointInRing(u, v, GULF_WEST_RING)) { heights[j * nx + i] = SEA_FLOOR; continue }
       // Distance inland: the sampled value, plus (for west of the sheet) the distance past the edge,
       // so the plateau eases in smoothly across the sheet's west edge instead of stepping.
-      const d = u < 0 ? Math.max(sampleBilinear(f.inland, f.W, f.H, 0, v), 0) + -u * MAP_W + SHORE_EASE * 0.5 : sampleBilinear(f.inland, f.W, f.H, u, v)
+      const d = u < 0 ? Math.min(Math.max(sampleBilinear(f.inland, f.W, f.H, 0, v), 0) + -u * MAP_W + SHORE_EASE * 0.5, GULF_COAST_DIST(x, z)) : sampleBilinear(f.inland, f.W, f.H, u, v)
       const t = smooth01(d / SHORE_EASE) // 0 at the shore, 1 once SHORE_EASE units inland
       let h = SHORE_H + (INLAND_H - SHORE_H) * t
       // Gentle plateau noise; damped at the shore so the lip stays near SHORE_H.

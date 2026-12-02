@@ -1,5 +1,5 @@
 // Names written flat on the map: each colony's full name sized to fit its polygon,
-// a faint "British Territory" over the western land, and "Atlantic Ocean" on the water,
+// a faint "British Territory" (turned to read bottom-to-top) over the western land, and "Atlantic Ocean" on the water,
 // both horizontal (left to right) like the reference map. Transparent canvas textures, no external fonts.
 import * as THREE from 'three'
 import { useMemo } from 'react'
@@ -105,7 +105,8 @@ export default function MapLabels() {
     const bw = BRITISH_TERRITORY_LABEL.width
     const bh = bw / brit.aspect
     const [bx0, bz0] = toWorld(BRITISH_TERRITORY_LABEL.u, BRITISH_TERRITORY_LABEL.v)
-    const bf = fitOnSurface(bx0, bz0, bw, bh, true)
+    // The label is turned 90 deg CCW, so its footprint on the ground is bh wide (east-west) by bw long (north-south).
+    const bf = fitOnSurface(bx0, bz0, bh, bw, true)
     // "ATLANTIC" over "OCEAN", left to right, faint and flat on the water.
     const atl = inkTextureLines(['ATLANTIC', 'OCEAN'], 72, 14, '#e6eef2', 0.4, true)
     const aw = ATLANTIC_LABEL.width
@@ -133,7 +134,8 @@ export default function MapLabels() {
           <meshBasicMaterial map={it.tex} transparent depthWrite={false} toneMapped={false} />
         </mesh>
       ))}
-      <mesh position={extra.brit.pos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
+      {/* British Territory: rotated 90 deg counter-clockwise seen from above, so it reads bottom-to-top (south -> north). */}
+      <mesh position={extra.brit.pos} rotation={[-Math.PI / 2, 0, Math.PI / 2]} renderOrder={4}>
         <planeGeometry args={[extra.brit.width, extra.brit.height]} />
         <meshBasicMaterial map={extra.brit.tex} transparent depthWrite={false} toneMapped={false} />
       </mesh>

@@ -6,8 +6,8 @@
 import { COLONY_SHAPES, toWorld, toSheet, colonyIndexAt, distanceTransform, pointInRing, type Pt } from './terrain'
 import { COLONIES } from './mapGeometry'
 
-export const HOUSE_R = 3.2 // footprint radius of an ordinary state house, world units
-export const GRAND_HOUSE_R = 4.0 // Independence Hall (Pennsylvania)
+export const HOUSE_R = 6.4 // footprint radius of an ordinary state house, world units
+export const GRAND_HOUSE_R = 8.0 // Independence Hall (Pennsylvania)
 export const houseRadius = (name: string) => (name === 'Pennsylvania' ? GRAND_HOUSE_R : HOUSE_R)
 
 const GRID = 128 // the local rasterisation grid per colony

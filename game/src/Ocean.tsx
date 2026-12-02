@@ -71,6 +71,9 @@ const fragmentShader = /* glsl */`
     // The same goes for the water north of the sheet's top edge (its edge row is land).
     vec2 suv = toSheetUv(vWorld.xz);
     float eastOpen = max(step(1.0, suv.x), step(suv.y, 0.0));
+    // West of the sheet the mask has no data (its clamped edge column would draw a straight foam line
+    // where the real Gulf coast is not), so treat it as open water; the terrain covers any land there.
+    eastOpen = max(eastOpen, step(suv.x, 0.0));
     land *= 1.0 - eastOpen;
     sharp *= 1.0 - eastOpen;
 

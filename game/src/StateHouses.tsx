@@ -5,9 +5,8 @@ import { useMemo } from 'react'
 import { heightAtXZ } from './terrain'
 import { getLayout } from './labelLayout'
 
-/** Houses are a little larger than before so they read at the scale of the horses
- * and trees, but not so large that they read as barns. */
-const HOUSE_SCALE = 1.18
+/** Houses are double the earlier size (1.18 -> 2.36) so they read at the scale of the map. */
+const HOUSE_SCALE = 2.36
 const WALL = new THREE.MeshStandardMaterial({ color: '#efe4c8', roughness: 0.85 })
 const ROOF = new THREE.MeshStandardMaterial({ color: '#3a2a22', roughness: 0.8 })
 const BRICK = new THREE.MeshStandardMaterial({ color: '#8a4b38', roughness: 0.9 })

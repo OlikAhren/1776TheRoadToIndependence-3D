@@ -58,9 +58,11 @@ export default function MapLabels() {
     const brit = inkTexture('British Territory', 64, 6, '#2b1d12', 0.32, true)
     const bw = 92
     // "Atlantic Ocean": rotated 90 degrees CLOCKWISE so it reads top-to-bottom.
-    const [ox, oz] = toWorld(0.87, 0.3)
-    const atl = inkTexture('ATLANTIC OCEAN', 72, 14, '#e6eef2', 0.34, true)
-    const aw = 46
+    // In the open sea off the Carolinas, where the perspective makes it big
+    // enough to read, and where the reference map puts it too.
+    const [ox, oz] = toWorld(0.76, 0.84)
+    const atl = inkTexture('ATLANTIC OCEAN', 72, 14, '#e6eef2', 0.42, true)
+    const aw = 100
     return {
       brit: { tex: brit.tex, width: bw, height: bw / brit.aspect, pos: [bx, heightAtXZ(bx, bz) + 0.5, bz] as [number, number, number] },
       atl: { tex: atl.tex, width: aw, height: aw / atl.aspect, pos: [ox, WATER_Y + 0.08, oz] as [number, number, number] },

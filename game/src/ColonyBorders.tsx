@@ -5,11 +5,11 @@
 // slope at the shore. Ribbons are opaque, so overlapping ends can never darken.
 import * as THREE from 'three'
 import { useMemo } from 'react'
-import { COLONY_SHAPES, getMapField, heightAtXZ, toWorld, toSheet, inlandAt, offshoreAt, type Pt } from './terrain'
+import { COLONY_SHAPES, getMapField, heightAtXZ, toWorld, toSheet, inlandAt, offshoreAt, isLandAt, type Pt } from './terrain'
 
 const INK = '#2b1d12'
-const BORDER_W = 0.9
-const COAST_W = 1.1
+const BORDER_W = 0.62
+const COAST_W = 0.85
 const LIFT = 0.75
 const STEP = 1.0 // world units between border samples
 /** Border segments closer than this to the coast are left to the (thicker) coastline. */
@@ -94,8 +94,8 @@ function coastlines(): Pt[][] {
     const back = walk(a, b).reverse()
     const corners = [...back, a, b, ...fwd]
     if (corners.length < 24) continue // ignore specks
-    // Corners -> world, then smooth the pixel staircase. The mask is 1024 px wide, so a
-    // raw edge is a 0.5-unit staircase; eight 3-tap passes bring it under a pixel.
+    // Corners -> world, then smooth the pixel staircase. The mask is 850 px wide, so a
+    // raw edge is a 0.36-unit staircase; eight 3-tap passes bring it under a pixel.
     let pts: Pt[] = corners.map((k) => toWorld((k % CW) / W, Math.floor(k / CW) / H))
     for (let pass = 0; pass < 8; pass++) {
       const s: Pt[] = pts.map((p, i) => {
@@ -139,6 +139,10 @@ function colonyRuns(): Pt[][] {
         const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2
         mids.push([mx, mz])
         let ok = true
+        // 0. Water: if the segment's ends or middle fall on water (ocean, bay or lake, per the
+        //    mask) it is dropped, so no ink crosses the sea or a lake. The coastline ribbon draws
+        //    the shore.
+        for (const q of [a, b, [mx, mz] as Pt]) { const [qu, qv] = toSheet(q[0], q[1]); if (!isLandAt(qu, qv)) ok = false }
         // 1. On the coast: the coastline ribbon already draws it.
         const [u, v] = toSheet(mx, mz)
         // inland is 0 on water and offshore is 0 on land, so their sum is the distance to the shore.

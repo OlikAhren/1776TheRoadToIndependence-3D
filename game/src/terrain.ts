@@ -6,7 +6,7 @@
 // The mask is loaded asynchronously (loadMapField); everything else reads the
 // finished field through getMapField() after GameScene has waited for it.
 import * as THREE from 'three'
-import { COLONIES, LAKES, RIDGE, MAP_W, MAP_D } from './mapGeometry'
+import { COLONIES, RIDGE, MAP_W, MAP_D } from './mapGeometry'
 
 export { MAP_W, MAP_D }
 
@@ -19,13 +19,27 @@ export const WATER_Y = -0.6 // the Ocean plane; below the lip so the cliff reads
 export const SPINE_H = 1.8 // extra height under the Appalachian RIDGE
 export const SPINE_SIGMA = 12 // gaussian half-width of the spine, world units
 export const BEACH_W = 3.2 // sandy band width, world units
+export const HILL_AMP = 14 // rolling-hill amplitude west of the range (fbm is ~+-0.3, so ~+-4 units); colony plains use ~0.9
+export const HILL_MAX_DROP = -1.5 // hills never dig deeper than this below the plain, so no pits reach the water
+
+/** Sheet-u of the Appalachian crest at sheet-v (piecewise linear; clamped past its ends). */
+export function ridgeUAt(v: number): number {
+  if (v <= RIDGE[0][1]) return RIDGE[0][0]
+  for (let i = 0; i < RIDGE.length - 1; i++) {
+    const [ua, va] = RIDGE[i], [ub, vb] = RIDGE[i + 1]
+    if (v <= vb) return ua + ((ub - ua) * (v - va)) / (vb - va)
+  }
+  return RIDGE[RIDGE.length - 1][0]
+}
 
 // Terrain mesh resolution: cells of ~1.25 world units (MAP_W/GX), square-ish.
-export const GX = 440
-export const GZ = 320
-// The mesh grid reaches a little past the sheet: the camera's frame can look
-// beyond the sheet's edge, and bare water there would show as a hard seam.
-export const GRID_U0 = -0.26, GRID_U1 = 1.26, GRID_V0 = -0.34, GRID_V1 = 1.22
+export const GX = 390
+export const GZ = 640
+// The mesh grid reaches past the sheet on every side (the pan limit is wide, so the
+// camera's frame can look well beyond the west and east edges), and also covers the
+// whole north edge, which is now real coastline. 1.9 * 310 / 390 = ~1.5 units per cell
+// in x and 1.58 * 620 / 640 = ~1.5 in z.
+export const GRID_U0 = -0.45, GRID_U1 = 1.45, GRID_V0 = -0.5, GRID_V1 = 1.08
 export const gridU = (i: number) => GRID_U0 + (i / GX) * (GRID_U1 - GRID_U0)
 export const gridV = (j: number) => GRID_V0 + (j / GZ) * (GRID_V1 - GRID_V0)
 
@@ -149,7 +163,7 @@ function makeNoise(seed: number) {
     return value / norm
   }
 }
-const fbm = makeNoise(20260704)
+export const fbm = makeNoise(20260704)
 
 // --- Colonies in world space ------------------------------------------------
 export interface ColonyShape {
@@ -188,6 +202,8 @@ export interface MapField {
   inland: Float32Array
   /** world-unit distance from a water pixel to the nearest land (0 on land) */
   offshore: Float32Array
+  /** 0..1, per mask pixel: how deep inside a colony (colonies rasterised then blurred), used to keep hills off them */
+  colony: Float32Array
   /** sharp mask texture and a blurred copy (soft shore gradient for the Ocean shader) */
   texture: THREE.Texture
   blurTexture: THREE.Texture
@@ -237,13 +253,12 @@ function buildField(img: HTMLImageElement): MapField {
     return c
   }
 
-  // 1. Mask minus the lakes (the lake polygons are re-carved so shorelines match LAKES exactly).
+  // 1. The mask itself: white = land, black = water (ocean, bays and every lake). It is
+  //    used exactly as supplied, so the coastline follows it everywhere.
   const comp = mk()
   const ctx = comp.getContext('2d', { willReadFrequently: true })!
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H)
   ctx.drawImage(img, 0, 0)
-  ctx.fillStyle = '#000'
-  for (const l of LAKES) { ctx.beginPath(); ringPath(ctx, l.points, W, H); ctx.fill() }
   const px = ctx.getImageData(0, 0, W, H).data
   const land = new Uint8Array(W * H)
   for (let i = 0; i < land.length; i++) land[i] = px[i * 4] > 127 ? 1 : 0
@@ -274,17 +289,16 @@ function buildField(img: HTMLImageElement): MapField {
   for (let k = 1; k < sizes.length; k++) if (sizes[k] > sizes[largest]) largest = k
   for (let i = 0; i < land.length; i++) if (land[i] && label[i] !== largest) land[i] = 0
 
-  // 3. The colonies are land by definition (the mask misses parts of the New England
-  //    coast), so rasterise them on top. Lakes inside a colony are carved out again.
+  // 3. Colony membership, blurred: 1 deep inside a colony, ~0.5 on its border, 0 outside.
   const cc = mk()
   const cctx = cc.getContext('2d', { willReadFrequently: true })!
   cctx.fillStyle = '#000'; cctx.fillRect(0, 0, W, H)
+  cctx.filter = 'blur(5px)'
   cctx.fillStyle = '#fff'
   for (const s of COLONY_SHAPES) for (const r of s.rings) { cctx.beginPath(); ringPath(cctx, r, W, H); cctx.fill() }
-  cctx.fillStyle = '#000'
-  for (const l of LAKES) { cctx.beginPath(); ringPath(cctx, l.points, W, H); cctx.fill() }
   const colPx = cctx.getImageData(0, 0, W, H).data
-  for (let i = 0; i < land.length; i++) if (colPx[i * 4] > 127) land[i] = 1
+  const colony = new Float32Array(W * H)
+  for (let i = 0; i < colony.length; i++) colony[i] = colPx[i * 4] / 255
 
   // 4. Distance fields, converted from pixels to world units (MAP_W / W per pixel).
   const unit = MAP_W / W
@@ -321,7 +335,7 @@ function buildField(img: HTMLImageElement): MapField {
     return t
   }
 
-  const f: MapField = { W, H, land, inland, offshore, texture: mkTex(out), blurTexture: mkTex(blur, true), heights: new Float32Array(0) }
+  const f: MapField = { W, H, land, inland, offshore, colony, texture: mkTex(out), blurTexture: mkTex(blur, true), heights: new Float32Array(0) }
   f.heights = computeHeights(f)
   return f
 }
@@ -346,8 +360,10 @@ function computeHeights(f: MapField): Float32Array {
     for (let i = 0; i < nx; i++) {
       const u = gridU(i), v = gridV(j)
       const [x, z] = toWorld(u, v)
-      // A vertex is land when the bilinearly sampled mask is > 0.5.
-      if (sampleBilinear(landF, f.W, f.H, u, v) <= 0.5) { heights[j * nx + i] = SEA_FLOOR; continue }
+      // A vertex is land when the bilinearly sampled mask is > 0.5. Past the sheet's east
+      // edge is open Atlantic (otherwise the clamped edge column would smear land eastward);
+      // past the other edges the edge pixels continue, so the northern land runs off the sheet.
+      if (u > 1 || sampleBilinear(landF, f.W, f.H, u, v) <= 0.5) { heights[j * nx + i] = SEA_FLOOR; continue }
       const d = sampleBilinear(f.inland, f.W, f.H, u, v)
       const t = smooth01(d / SHORE_EASE) // 0 at the shore, 1 once SHORE_EASE units inland
       let h = SHORE_H + (INLAND_H - SHORE_H) * t
@@ -358,6 +374,17 @@ function computeHeights(f: MapField): Float32Array {
       // The Appalachian spine: a gaussian band of SPINE_H along the RIDGE (world distance).
       const dr = ridgeDistanceWorld(x, z) / SPINE_SIGMA
       h += SPINE_H * Math.exp(-dr * dr) * (0.3 + 0.7 * t)
+      // Rolling hills in British territory: fractal noise at roughly 10x the colony-plain
+      // amplitude. wWest ramps 0 -> 1 across the crest (positive west of the ridge line);
+      // wFree is 0 deep inside a colony (blurred colony mask >= 0.5) and 1 outside, so the
+      // colony plains are untouched. The hill term fades in with distance from the shore (t).
+      const wWest = smooth01((ridgeUAt(v) - u + 0.02) / 0.06)
+      const wFree = 1 - smooth01(sampleBilinear(f.colony, f.W, f.H, u, v) * 2)
+      const wHill = wWest * wFree * t
+      if (wHill > 0) {
+        const hill = fbm(x * 0.021 + 7, z * 0.021, 4) * HILL_AMP + fbm(x * 0.07 + 90, z * 0.07 - 30, 3) * HILL_AMP * 0.3
+        h += Math.max(HILL_MAX_DROP, hill) * wHill
+      }
       heights[j * nx + i] = Math.max(h, SHORE_H - 0.15)
     }
   }

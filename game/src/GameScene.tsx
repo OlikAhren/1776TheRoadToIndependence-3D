@@ -31,11 +31,11 @@ export default function GameScene() {
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-near={20}
-        shadow-camera-far={520}
-        shadow-camera-left={-230}
-        shadow-camera-right={230}
-        shadow-camera-top={300}
-        shadow-camera-bottom={-300}
+        shadow-camera-far={1100}
+        shadow-camera-left={-320}
+        shadow-camera-right={320}
+        shadow-camera-top={620}
+        shadow-camera-bottom={-620}
         shadow-bias={-0.0006}
         shadow-normalBias={0.06}
       />

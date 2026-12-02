@@ -38,24 +38,28 @@ for (const c of COLONIES) for (const ring of c.polygons) for (const [u, v] of ri
 const COL_X0 = (cu0 - 0.5) * MAP_W, COL_X1 = (cu1 - 0.5) * MAP_W
 const COL_Z0 = (cv0 - 0.5) * MAP_D, COL_Z1 = (cv1 - 0.5) * MAP_D
 
-// How far past the colonies' own borders the view may reach: a little land
-// north, and none to the south.
-const MARGIN_N = 6, MARGIN_S = 1
-
-// Fit the band to the colonies' north-south extent. The ground band seen from
-// distance d spans (BAND_N + BAND_S) * d along z, so choosing
-//   d = (colony depth + margins) / (BAND_N + BAND_S)
-// makes the default (and maximum) view exactly cover the colonies, and zooming
-// out never reveals anything past their borders. The target is then placed so
-// the band's north edge lands on the northern border (minus the margin).
-// A little wider than the colonies' own extent: the coast and the western
-// territory have to be on screen too, not just the thirteen outlines.
-const DEFAULT_DIST = ((COL_Z1 + MARGIN_S - (COL_Z0 - MARGIN_N)) / (BAND_N + BAND_S)) * 1.18
-const MAX_DIST = DEFAULT_DIST
+// --- Default view -----------------------------------------------------------
+// Pennsylvania is the focus. Its centre is the middle of its polygon's bounding box (sheet space ->
+// world), and the default distance shows a ground band 250 world units deep (z), about 2x the
+// north-south extent of Pennsylvania plus its neighbours, so they fill roughly half the frame.
+const PA = COLONIES.find((c) => c.name === 'Pennsylvania')!
+let pu0 = Infinity, pu1 = -Infinity, pv0 = Infinity, pv1 = -Infinity
+for (const ring of PA.polygons) for (const [u, v] of ring) {
+  if (u < pu0) pu0 = u
+  if (u > pu1) pu1 = u
+  if (v < pv0) pv0 = v
+  if (v > pv1) pv1 = v
+}
+const PA_X = ((pu0 + pu1) / 2 - 0.5) * MAP_W, PA_Z = ((pv0 + pv1) / 2 - 0.5) * MAP_D
+const DEFAULT_BAND = 250
+const DEFAULT_DIST = DEFAULT_BAND / (BAND_N + BAND_S)
+// Zoomed all the way out the frame spans ~560 units of ground: the thirteen colonies with room to spare.
+const MAX_DIST = 760 / (BAND_N + BAND_S)
 const MIN_DIST = 35
-// The colonies run diagonally, and the near (southern) end is seen at a shallow
-// angle, so the view is nudged west to keep Georgia whole; Maine still has room.
-const TARGET0 = new THREE.Vector3((COL_X0 + COL_X1) / 2 - 35, 0, COL_Z0 - MARGIN_N + BAND_N * DEFAULT_DIST)
+// The ground band is [z - BAND_N d, z + BAND_S d] around the camera target's z; offset the target
+// so Pennsylvania sits at the middle of the frame rather than at the band's far edge.
+const TARGET0 = new THREE.Vector3(PA_X, 0, PA_Z)
+const PAN_X = 150 // horizontal pan limit either side of the colonies' centre, world units
 
 /** Keeps the pan inside the colonies; re-clamps after every control change and resize. */
 function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl | null> }) {
@@ -70,23 +74,16 @@ function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl 
     const c = controls.current
     if (!c) return
     const dist = camera.position.distanceTo(c.target)
-    // Z: the visible band must stay within the colonies (+ small margin). If the band
-    // is larger than the colonies, centre on them instead.
-    const zLo = COL_Z0 - MARGIN_N + BAND_N * dist
-    const zHi = COL_Z1 + MARGIN_S - BAND_S * dist
-    const tz = zLo > zHi ? (COL_Z0 + COL_Z1) / 2 : THREE.MathUtils.clamp(c.target.z, zLo, zHi)
-    // X: the colony x-extent must remain inside the middle 50% of the view, i.e. the
-    // view centre may not move further than (spanX/4 + half colony width) from the
-    // colony centre, nor so little that the colonies leave the middle 50%.
-    // The colonies must stay inside the middle 50% of the view: the view may
-    // not shift by more than a quarter of its width minus the colonies' own
-    // half-width.
-    // The colonies are wider than the frame itself, so the "middle 50%" rule
-    // cannot mean "the whole colony inside the middle half". It means the view
-    // stays over the colonies: a fixed allowance either side of their centre.
+    // Z: the view centre may roam the colonies' depth (plus a margin) but the allowance shrinks to
+    // a small slack as the view zooms out to MAX_DIST, so the map can never be pushed off the sheet.
+    const cz = (COL_Z0 + COL_Z1) / 2
+    const zoomedIn = 1 - Math.min(1, dist / MAX_DIST) // 0 fully out .. 1 fully in
+    const halfZ = 30 + ((COL_Z1 - COL_Z0) / 2 + 30) * zoomedIn
+    const tz = THREE.MathUtils.clamp(c.target.z, cz - halfZ, cz + halfZ)
+    // X: the thirteen colonies stay roughly centred: the view centre may move at most PAN_X (150)
+    // world units either side of their centre.
     const cx = (COL_X0 + COL_X1) / 2
-    const maxOff = 70
-    const tx = THREE.MathUtils.clamp(c.target.x, cx - maxOff, cx + maxOff)
+    const tx = THREE.MathUtils.clamp(c.target.x, cx - PAN_X, cx + PAN_X)
     const dx = tx - c.target.x, dz = tz - c.target.z
     if (dx !== 0 || dz !== 0) {
       c.target.x = tx; c.target.z = tz
@@ -119,7 +116,7 @@ export default function App() {
       <Canvas
         shadows
         dpr={[1, DPR_CAP]}
-        // Start 132 units out at a locked 45 degree pitch, looking at the colony strip.
+        // Start part-way in at a locked pitch, looking at Pennsylvania.
         camera={{
           position: [TARGET0.x, TARGET0.y + DEFAULT_DIST * Math.sin(ALPHA), TARGET0.z + DEFAULT_DIST * Math.cos(ALPHA)],
           fov: FOV, near: 1, far: 3000,

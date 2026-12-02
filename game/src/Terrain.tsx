@@ -3,7 +3,7 @@
 // (British territory) stays neutral parchment/olive.
 import * as THREE from 'three'
 import { useMemo } from 'react'
-import { getMapField, GX, GZ, gridU, gridV, toWorld, colonyIndexAt, COLONY_SHAPES, SHORE_H, SEA_FLOOR, BEACH_W } from './terrain'
+import { getMapField, GX, GZ, gridU, gridV, toWorld, colonyIndexAt, COLONY_SHAPES, SHORE_H, SEA_FLOOR, BEACH_W, ridgeUAt, fbm } from './terrain'
 import { GROUPS } from './groups'
 import { makeParchment } from './parchment'
 
@@ -27,6 +27,9 @@ export default function Terrain() {
 
     const paper = new THREE.Color('#d9c49b')
     const olive = new THREE.Color('#a9a672') // British territory: neutral olive-parchment
+    const farWest = new THREE.Color('#8f9a7c') // cooler, duller green-grey for the far west
+    const dryPatch = new THREE.Color('#b7ab7c') // dry-grass patches
+    const mossPatch = new THREE.Color('#7f9068') // darker meadow patches
     const sand = new THREE.Color('#ead9b0')
     const floor = new THREE.Color('#2f4658') // sea floor: deep blue-grey
     const c = new THREE.Color()
@@ -46,17 +49,33 @@ export default function Terrain() {
         uvs[idx * 2] = x / PAPER_TILE
         uvs[idx * 2 + 1] = z / PAPER_TILE
 
+        // British territory colour: warm olive near the settled colonies, grading to a cooler,
+        // duller green-grey in the far west. The gradient parameter is distance west of the crest
+        // (sheet units), reaching full strength 0.3 sheet units (~93 world units) beyond it, plus
+        // a mild northward push so the far north also cools. Two fbm octaves of different scale add
+        // dry/mossy patches so the ground never reads as one flat sheet.
+        const gW = Math.min(1, Math.max(0, (ridgeUAt(v) - u + 0.02) / 0.3))
+        const gN = Math.min(1, Math.max(0, (0.36 - v) / 0.3)) * 0.5
+        const grad = Math.min(1, gW * 0.85 + gN)
+        const n1 = fbm(x * 0.035 + 200, z * 0.035, 3) // broad, ~+-0.3
+        const n2 = fbm(x * 0.16 - 50, z * 0.16 + 80, 2) // fine mottling
+        const britain = (out: THREE.Color) => {
+          out.copy(paper).lerp(olive, 0.38).lerp(farWest, 0.15 + 0.7 * grad)
+          const p1 = Math.min(1, Math.max(0, n1 * 2.2))
+          const p2 = Math.min(1, Math.max(0, -n1 * 2.2))
+          out.lerp(dryPatch, 0.45 * p1).lerp(mossPatch, 0.4 * p2)
+          out.multiplyScalar(1 + n2 * 0.22)
+        }
         const offSheet = u < 0 || u > 1 || v < 0 || v > 1
         if (offSheet) {
-          // Beyond the sheet the mask is extrapolated, so keep it plain paper and
-          // let it blend into the backdrop instead of banding into sand.
-          c.copy(paper).lerp(olive, 0.38)
+          britain(c)
         } else if (h <= SEA_FLOOR + 0.5) {
           c.copy(floor)
         } else {
-          c.copy(paper).lerp(olive, 0.38)
+          // Regional tints only INSIDE a colony polygon; everything else is British territory.
           const k = colonyIndexAt(u, v)
-          if (k >= 0) c.copy(paper).lerp(GROUP_TINT[COLONY_SHAPES[k].group], 0.62)
+          if (k >= 0) c.copy(paper).lerp(GROUP_TINT[COLONY_SHAPES[k].group], 0.72)
+          else britain(c)
           // Sandy beach band along the shore (distance from the mask's shore, world units).
           const px = Math.min(f.W - 1, Math.floor(u * f.W)), py = Math.min(f.H - 1, Math.floor(v * f.H))
           const d = f.inland[py * f.W + px]

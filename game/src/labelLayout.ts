@@ -15,7 +15,7 @@ const PAD = 2 // empty cells around the shape so the border cells have distance 
 const FIT = 0.9 // label width and height <= 2 * inscribedRadius * FIT
 const OVERHANG = 1.15 // small colonies may overhang the polygon by up to 15%
 const MIN_W = 7.5 // legibility floor for the label width, world units
-const MAX_W = 34 // and a cap so big colonies do not get billboard-sized names
+const MAX_W = 48 // and a cap so big colonies do not get billboard-sized names (colonies are ~45% bigger now)
 
 export interface Candidate { x: number; z: number; r: number } // world position + inscribed radius (world units)
 
@@ -87,6 +87,32 @@ export function fitLabel(r: number, aspect: number): { width: number; height: nu
   return { width, height: width / aspect }
 }
 
+const WORLD_RINGS: Pt[][][] = COLONY_SHAPES.map((sh) => sh.rings.map((r) => r.map(([u, v]) => toWorld(u, v))))
+const insideColony = (ci: number, x: number, z: number) => WORLD_RINGS[ci].some((r) => pointInRing(x, z, r))
+
+/**
+ * Widest label of text aspect `aspect` (height = width / aspect) centred at (cx, cz) whose whole
+ * rectangle lies inside colony `ci`'s outline. A rectangle is inside when 28 points around its
+ * perimeter plus its centre line are all inside (the outlines are smooth enough that this is exact
+ * to a fraction of a unit). Binary search over the width; the result is capped at MAX_W.
+ */
+function rectFitWidth(ci: number, cx: number, cz: number, aspect: number): number {
+  const ok = (w: number) => {
+    const hw = w / 2, hh = w / aspect / 2
+    for (let k = 0; k <= 8; k++) {
+      const fx = -1 + (k / 4), fz = -1 + (k / 4)
+      if (!insideColony(ci, cx + fx * hw, cz - hh) || !insideColony(ci, cx + fx * hw, cz + hh) ||
+          !insideColony(ci, cx + fx * hw, cz) || !insideColony(ci, cx - hw, cz + fz * hh) ||
+          !insideColony(ci, cx + hw, cz + fz * hh)) return false
+    }
+    return true
+  }
+  let lo = 0, hi = MAX_W
+  if (ok(hi)) return hi
+  for (let it = 0; it < 14; it++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid }
+  return lo
+}
+
 let cached: Layout | null = null
 export function getLayout(aspectOf: AspectFn): Layout {
   if (cached) return cached
@@ -105,12 +131,29 @@ export function getLayout(aspectOf: AspectFn): Layout {
     const name = COLONY_SHAPES[ci].name
     const house = houses[ci]
     const aspect = aspectOf(name)
+    // Candidate centres: the inscribed-circle poles plus a coarse lattice of interior points.
+    // A long name wants a long, thin spot, which the circle poles do not always find.
     const cands = poleCandidates(ci)
+    {
+      const rs = WORLD_RINGS[ci].flat()
+      const bx0 = Math.min(...rs.map((p) => p[0])), bx1 = Math.max(...rs.map((p) => p[0]))
+      const bz0 = Math.min(...rs.map((p) => p[1])), bz1 = Math.max(...rs.map((p) => p[1]))
+      for (let gz = 1; gz < 10; gz++) for (let gx = 1; gx < 14; gx++) {
+        const x = bx0 + ((bx1 - bx0) * gx) / 14, z = bz0 + ((bz1 - bz0) * gz) / 10
+        if (insideColony(ci, x, z)) cands.push({ x, z, r: 0 })
+      }
+    }
+    // Per-colony fit helper: polygon-true rectangle fit, falling back to the legibility overhang rule.
+    const fitFor = (cix: number, c: Candidate, asp: number) => {
+      let width = rectFitWidth(cix, c.x, c.z, asp)
+      if (width < MIN_W) width = Math.max(width, Math.min(MIN_W, 2 * Math.max(c.r, 0.01) * OVERHANG * asp, 2 * Math.max(c.r, 0.01) * OVERHANG))
+      return { width, height: width / asp }
+    }
     // A candidate is acceptable if the label (a) keeps the house clear: centre distance
     // >= house radius + label half width, then relaxed to true rectangle clearance, and
     // (b) does not overlap any label already placed.
     const test = (c: Candidate, strict: boolean) => {
-      const { width, height } = fitLabel(c.r, aspect)
+      const { width, height } = fitFor(ci, c, aspect)
       if (strict) { if (Math.hypot(c.x - house.x, c.z - house.z) < house.radius + width / 2) return null }
       else if (rectDist(house.x, house.z, c.x, c.z, width / 2, height / 2) < house.radius + 0.4) return null
       for (const o of placed) if (rectsOverlap(c.x, c.z, width, height, o.x, o.z, o.width, o.height)) return null
@@ -118,14 +161,18 @@ export function getLayout(aspectOf: AspectFn): Layout {
     }
     let pick: { c: Candidate; width: number; height: number } | null = null
     for (const strict of [true, false]) {
-      for (const c of cands) { const t = test(c, strict); if (t) { pick = { c, ...t }; break } }
+      // Take the acceptable candidate that gives the largest label (the first on ties).
+      for (const c of cands) {
+        const t = test(c, strict)
+        if (t && (!pick || t.width > pick.width + 0.01)) pick = { c, ...t }
+      }
       if (pick) break
     }
     if (!pick) {
       // Every candidate is blocked: keep the best one and shrink the text until it clears the house
       // (the name is scaled, never cut).
       const c = cands[0]
-      let { width, height } = fitLabel(c.r, aspect)
+      let { width, height } = fitFor(ci, c, aspect)
       for (let s = 0; s < 8 && rectDist(house.x, house.z, c.x, c.z, width / 2, height / 2) < house.radius + 0.4; s++) { width *= 0.88; height *= 0.88 }
       pick = { c, width, height }
     }

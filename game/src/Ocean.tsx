@@ -5,12 +5,15 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { MAP_W, MAP_D, WATER_Y } from './terrain'
 
-// The water plane spans the sheet's width and depth but is stretched far to the
-// east, so the Atlantic never ends. Its west edge sits on the sheet's west edge.
+// The water plane reaches far past the sheet on every side (east: the Atlantic never ends;
+// north/south/west: the wide pan limit and the real northern shore mean the view can look well
+// beyond the sheet edge, and lakes touching the edge must have water under them). The mask
+// sampler clamps at the edges, so the edge pixels simply continue outward.
 const EAST_EXTENT = 1500
-const OCEAN_D = MAP_D * 2.4
-const OCEAN_W = MAP_W / 2 + EAST_EXTENT
-const OCEAN_CX = (EAST_EXTENT - MAP_W / 2) / 2
+const WEST_EXTENT = 700
+const OCEAN_D = MAP_D * 3
+const OCEAN_W = MAP_W + EAST_EXTENT + WEST_EXTENT
+const OCEAN_CX = (EAST_EXTENT - WEST_EXTENT) / 2
 
 const vertexShader = /* glsl */`
   varying vec2 vUv;
@@ -53,6 +56,11 @@ const fragmentShader = /* glsl */`
     // water is, so a lake is the same blue as the open sea, not a cream halo.
     float land = texture2D(uLandMask, toSheetUv(vWorld.xz)).r;
     float sharp = texture2D(uLandSharp, toSheetUv(vWorld.xz)).r;
+    // East of the sheet is open Atlantic: the clamped edge column would otherwise read as land
+    // wherever the northern land touches the east edge (a pale foam band across the sea).
+    float eastOpen = step(1.0, toSheetUv(vWorld.xz).x);
+    land *= 1.0 - eastOpen;
+    sharp *= 1.0 - eastOpen;
 
     float w = wave(vWorld.xz * 0.9, uTime);
     // Fine, fast texture rather than wide bands: a low-frequency modulation here

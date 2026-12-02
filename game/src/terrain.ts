@@ -177,16 +177,93 @@ export const COLONY_SHAPES: ColonyShape[] = COLONIES.map((c) => {
   return { name: c.name, group: c.group, rings: c.polygons, bbox: [u0, v0, u1, v1] }
 })
 
+// --- Colony label grid -------------------------------------------------------
+// One raster of "which colony is here", shared by every consumer (tint, trees, mountains, borders).
+// Built from the polygons with a NON-ZERO WINDING test (not even-odd), so a ring that overlaps
+// itself, or loops back on itself, can never leave a hole in the fill. Cells that fall in a thin
+// gap between two colonies are given to the nearer one (see below), so neighbours meet in exactly
+// one shared edge. Cell size is ~0.6 world units.
+export const LABEL_W = 520, LABEL_H = 1210 // cells across the sheet (310 / 520, 726 / 1210 world units)
+
+function windingInside(px: number, pz: number, ring: Pt[]): boolean {
+  let wn = 0
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[j], [xj, zj] = ring[i]
+    if (zi <= pz) { if (zj > pz && (xj - xi) * (pz - zi) - (px - xi) * (zj - zi) > 0) wn++ }
+    else if (zj <= pz && (xj - xi) * (pz - zi) - (px - xi) * (zj - zi) < 0) wn--
+  }
+  return wn !== 0
+}
+
+let labelGrid: Int8Array | null = null
+export function getColonyLabels(): Int8Array {
+  if (labelGrid) return labelGrid
+  const g = new Int8Array(LABEL_W * LABEL_H).fill(-1)
+  COLONY_SHAPES.forEach((sh, k) => {
+    const x0 = Math.max(0, Math.floor(sh.bbox[0] * LABEL_W) - 1), x1 = Math.min(LABEL_W - 1, Math.ceil(sh.bbox[2] * LABEL_W) + 1)
+    const y0 = Math.max(0, Math.floor(sh.bbox[1] * LABEL_H) - 1), y1 = Math.min(LABEL_H - 1, Math.ceil(sh.bbox[3] * LABEL_H) + 1)
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (g[y * LABEL_W + x] >= 0) continue // first colony wins an overlap
+      const u = (x + 0.5) / LABEL_W, v = (y + 0.5) / LABEL_H
+      for (const r of sh.rings) if (windingInside(u, v, r)) { g[y * LABEL_W + x] = k; break }
+    }
+  })
+  // Gap fill: an empty cell with TWO different colonies within R cells is a crack between them;
+  // it goes to the nearer. An empty cell near only one colony stays empty, so the outer border
+  // is not pushed outward.
+  const R = 4
+  const src = g.slice()
+  for (let y = R; y < LABEL_H - R; y++) for (let x = R; x < LABEL_W - R; x++) {
+    if (src[y * LABEL_W + x] >= 0) continue
+    let a = -1, ad = 1e9, b = -1
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const l = src[(y + dy) * LABEL_W + x + dx]
+      if (l < 0) continue
+      const d = dx * dx + dy * dy
+      if (d < ad) { if (a >= 0 && a !== l) b = a; ad = d; a = l } else if (l !== a) b = l
+    }
+    if (a >= 0 && b >= 0) g[y * LABEL_W + x] = a
+  }
+  // Hole fill: an empty region that does not reach the edge of the sheet and is small (a hole left by
+  // printed lettering or a self-touching ring, e.g. inside Massachusetts) takes the colony that
+  // surrounds it. Open water (ocean, bays) reaches the sheet edge or is far larger than MAX_HOLE.
+  const MAX_HOLE = 2500 // cells (~2000 world units^2)
+  const seen = new Uint8Array(g.length)
+  const stack: number[] = []
+  for (let s0 = 0; s0 < g.length; s0++) {
+    if (g[s0] >= 0 || seen[s0]) continue
+    const comp: number[] = []
+    let touchesEdge = false
+    const votes = new Map<number, number>()
+    stack.length = 0; stack.push(s0); seen[s0] = 1
+    while (stack.length) {
+      const i = stack.pop()!
+      comp.push(i)
+      const x = i % LABEL_W, y = (i / LABEL_W) | 0
+      if (x === 0 || y === 0 || x === LABEL_W - 1 || y === LABEL_H - 1) touchesEdge = true
+      for (const j of [x > 0 ? i - 1 : -1, x < LABEL_W - 1 ? i + 1 : -1, y > 0 ? i - LABEL_W : -1, y < LABEL_H - 1 ? i + LABEL_W : -1]) {
+        if (j < 0) continue
+        if (g[j] >= 0) votes.set(g[j], (votes.get(g[j]) ?? 0) + 1)
+        else if (!seen[j]) { seen[j] = 1; stack.push(j) }
+      }
+    }
+    if (touchesEdge || comp.length > MAX_HOLE || votes.size === 0) continue
+    let k = -1, best = 0 // the colony that borders the hole most
+    for (const [c, n] of votes) if (n > best) { best = n; k = c }
+    for (const i of comp) g[i] = k
+  }
+  labelGrid = g
+  return g
+}
+
 /** Index into COLONY_SHAPES of the colony containing a sheet point, or -1. */
 export function colonyIndexAt(u: number, v: number): number {
-  for (let k = 0; k < COLONY_SHAPES.length; k++) {
-    const s = COLONY_SHAPES[k]
-    if (u < s.bbox[0] || u > s.bbox[2] || v < s.bbox[1] || v > s.bbox[3]) continue
-    // Union of rings (a colony can be a mainland plus islands).
-    for (const r of s.rings) if (pointInRing(u, v, r)) return k
-  }
-  return -1
+  if (u < 0 || u >= 1 || v < 0 || v >= 1) return -1
+  return getColonyLabels()[Math.floor(v * LABEL_H) * LABEL_W + Math.floor(u * LABEL_W)]
 }
+
+/** Where the "Gulf of Mexico" label sits (sheet space): open water south-west of Florida. */
+export const GULF_OF_MEXICO_LABEL = { u: 0.30, v: 0.90, width: 64 }
 
 const RIDGE_WORLD: Pt[] = RIDGE.map(([u, v]) => toWorld(u, v))
 export const ridgeDistanceWorld = (x: number, z: number) => distanceToPolyline(x, z, RIDGE_WORLD)

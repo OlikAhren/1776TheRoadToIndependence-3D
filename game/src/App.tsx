@@ -40,30 +40,20 @@ const COL_X0 = (cu0 - 0.5) * MAP_W, COL_X1 = (cu1 - 0.5) * MAP_W
 const COL_Z0 = (cv0 - 0.5) * MAP_D, COL_Z1 = (cv1 - 0.5) * MAP_D
 
 // --- Default view -----------------------------------------------------------
-// Pennsylvania is the focus. Its centre is the middle of its polygon's bounding box (sheet space ->
-// world), and the default distance shows a ground band 250 world units deep (z), about 2x the
-// north-south extent of Pennsylvania plus its neighbours, so they fill roughly half the frame.
-const PA = COLONIES.find((c) => c.name === 'Pennsylvania')!
-let pu0 = Infinity, pu1 = -Infinity, pv0 = Infinity, pv1 = -Infinity
-for (const ring of PA.polygons) for (const [u, v] of ring) {
-  if (u < pu0) pu0 = u
-  if (u > pu1) pu1 = u
-  if (v < pv0) pv0 = v
-  if (v > pv1) pv1 = v
-}
-const PA_X = ((pu0 + pu1) / 2 - 0.5) * MAP_W, PA_Z = ((pv0 + pv1) / 2 - 0.5) * MAP_D
-const DEFAULT_BAND = 250
+// The game opens on Philadelphia (Pennsylvania's capital, from COLONIES) with a ground band of about
+// 180 world units in view. Zoomed all the way out the band is 430 units, so the view never shows
+// the empty ocean, the Gulf or the far-western land: the thirteen colonies are reached by panning.
+const PHILLY = COLONIES.find((c) => c.name === 'Pennsylvania')!.capital
+const PA_X = (PHILLY.u - 0.5) * MAP_W, PA_Z = (PHILLY.v - 0.5) * MAP_D
+const DEFAULT_BAND = 180
 const DEFAULT_DIST = DEFAULT_BAND / (BAND_N + BAND_S)
-// The playable area: the thirteen colonies plus their immediate surroundings. The visible ground
-// band at distance d is (BAND_N + BAND_S) * d deep, so the maximum zoom-out fixes the deepest view:
-// MAX_BAND covers the colonies (about 386 units north-south) plus a margin.
-const MAX_BAND = 770
+const MAX_BAND = 430
 const MAX_DIST = MAX_BAND / (BAND_N + BAND_S)
 const MIN_DIST = 35
 // The ground band is [z - BAND_N d, z + BAND_S d] around the camera target's z; offset the target
 // so Pennsylvania sits at the middle of the frame rather than at the band's far edge.
 const TARGET0 = new THREE.Vector3(PA_X, 0, PA_Z)
-const PAN_X = 105 // horizontal pan limit either side of the colonies' centre, world units
+const PAN_X = 140 // horizontal pan limit either side of the colonies' centre, world units
 // The visible band may reach this far past the colonies: some western land and the north-east
 // shore up north, and Florida and the Gulf in the south, but not acres of blank water or terrain.
 const EDGE_N = 60, EDGE_S = 210

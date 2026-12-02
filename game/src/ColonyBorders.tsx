@@ -5,17 +5,14 @@
 // slope at the shore. Ribbons are opaque, so overlapping ends can never darken.
 import * as THREE from 'three'
 import { useMemo } from 'react'
-import { COLONY_SHAPES, getMapField, heightAtXZ, toWorld, toSheet, inlandAt, offshoreAt, isLandAt, type Pt } from './terrain'
+import { getColonyLabels, LABEL_W, LABEL_H, getMapField, heightAtXZ, toWorld, toSheet, inlandAt, isLandAt, type Pt } from './terrain'
 
 const INK = '#2b1d12'
 const BORDER_W = 0.62
 const COAST_W = 0.72
 const LIFT = 0.75
-const STEP = 1.0 // world units between border samples
 /** Border segments closer than this to the coast are left to the (thicker) coastline. */
-const COAST_SNAP = 3.2 // border ends stop this far short of the shore so they never pile onto the coast ribbon
-/** Two colonies' segments closer than this are treated as the same shared edge. */
-const SHARE_DIST = 3.0
+const COAST_SNAP = 2.0 // a border sample this close to the shore (or on water) is dropped: the coastline ribbon draws the shore
 
 /** Build ribbon triangles for polylines; `lines` are world-space [x,z] runs. */
 function ribbon(lines: Pt[][], width: number, out: { pos: number[]; idx: number[] }) {
@@ -110,79 +107,75 @@ function coastlines(): Pt[][] {
   return lines
 }
 
-/** Colony outlines as world-space runs, with shared edges and coast-hugging parts removed. */
+/**
+ * Colony borders as world-space runs, drawn ONCE each.
+ *
+ * Borders are the geometric boundary of the colony label grid (terrain.ts getColonyLabels): every
+ * cell edge whose two sides carry different labels. A shared edge (Massachusetts / Connecticut,
+ * Connecticut / Rhode Island, ...) is a single edge between two cells, so it exists exactly once
+ * however many colonies touch it - no proximity heuristic, no double strokes, no leftover stubs.
+ * The edges are chained into polylines and smoothed like the coastline. Any sample that is on water
+ * or within COAST_SNAP of the shore (ocean, bay or lake) is dropped, so the border simply stops
+ * there and the coastline ribbon draws the shore.
+ */
 function colonyRuns(): Pt[][] {
-  // Spatial hash of already-drawn segment midpoints, remembering which colony drew them.
-  const cell = SHARE_DIST
-  const grid = new Map<string, number[]>() // key -> [colony, x, z, colony, x, z ...]
-  const key = (cx: number, cz: number) => cx + ',' + cz
-  const runs: Pt[][] = []
-
-  COLONY_SHAPES.forEach((shape, ci) => {
-    for (const ring of shape.rings) {
-      // Densify the ring into ~STEP-long samples, in world space.
-      const pts: Pt[] = []
-      for (let e = 0; e < ring.length - 1; e++) {
-        const [ax, az] = toWorld(ring[e][0], ring[e][1])
-        const [bx, bz] = toWorld(ring[e + 1][0], ring[e + 1][1])
-        const len = Math.hypot(bx - ax, bz - az)
-        const steps = Math.max(1, Math.ceil(len / STEP))
-        for (let s = 0; s < steps; s++) pts.push([ax + ((bx - ax) * s) / steps, az + ((bz - az) * s) / steps])
-      }
-      if (pts.length < 3) continue
-      const m = pts.length
-      // Decide per segment whether to keep it.
-      const keep: boolean[] = []
-      const mids: Pt[] = []
-      for (let i = 0; i < m; i++) {
-        const a = pts[i], b = pts[(i + 1) % m]
-        const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2
-        mids.push([mx, mz])
-        let ok = true
-        // 0. Water: if the segment's ends or middle fall on water (ocean, bay or lake, per the
-        //    mask) it is dropped, so no ink crosses the sea or a lake. The coastline ribbon draws
-        //    the shore.
-        for (const q of [a, b, [mx, mz] as Pt]) { const [qu, qv] = toSheet(q[0], q[1]); if (!isLandAt(qu, qv)) ok = false }
-        // 1. On the coast: the coastline ribbon already draws it.
-        const [u, v] = toSheet(mx, mz)
-        // inland is 0 on water and offshore is 0 on land, so their sum is the distance to the shore.
-        if (inlandAt(u, v) + offshoreAt(u, v) < COAST_SNAP) ok = false
-        // 2. Shared with a colony drawn earlier (same edge traced twice).
-        if (ok) {
-          const cx = Math.floor(mx / cell), cz = Math.floor(mz / cell)
-          search: for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-            const arr = grid.get(key(cx + dx, cz + dz))
-            if (!arr) continue
-            for (let k = 0; k < arr.length; k += 3) {
-              if (arr[k] !== ci && Math.hypot(arr[k + 1] - mx, arr[k + 2] - mz) < SHARE_DIST) { ok = false; break search }
-            }
-          }
-        }
-        keep.push(ok)
-      }
-      // Register this ring's kept segments (after the check, so a colony never culls itself).
-      for (let i = 0; i < m; i++) {
-        if (!keep[i]) continue
-        const k = key(Math.floor(mids[i][0] / cell), Math.floor(mids[i][1] / cell))
-        if (!grid.has(k)) grid.set(k, [])
-        grid.get(k)!.push(ci, mids[i][0], mids[i][1])
-      }
-      // Join consecutive kept segments into runs (starting just after a gap).
-      let start = keep.findIndex((k) => !k)
-      if (start < 0) { start = 0 }
-      let run: Pt[] = []
-      for (let s = 0; s < m; s++) {
-        const i = (start + s) % m
-        if (keep[i]) {
-          if (run.length === 0) run.push(pts[i])
-          run.push(pts[(i + 1) % m])
-        } else if (run.length) { runs.push(run); run = [] }
-      }
-      if (run.length) runs.push(run)
+  const g = getColonyLabels()
+  const W = LABEL_W, H = LABEL_H, CW = W + 1
+  const adj = new Map<number, number[]>()
+  const edges: [number, number][] = []
+  const add = (a: number, b: number) => {
+    const id = edges.length
+    edges.push([a, b])
+    if (!adj.has(a)) adj.set(a, [])
+    if (!adj.has(b)) adj.set(b, [])
+    adj.get(a)!.push(id); adj.get(b)!.push(id)
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const l = g[y * W + x]
+    if (x < W - 1 && g[y * W + x + 1] !== l) add(y * CW + x + 1, (y + 1) * CW + x + 1)
+    if (y < H - 1 && g[(y + 1) * W + x] !== l) add((y + 1) * CW + x, (y + 1) * CW + x + 1)
+  }
+  const used = new Uint8Array(edges.length)
+  const walk = (start: number): number[] => {
+    const chain: number[] = []
+    let cur = start
+    for (;;) {
+      const e = (adj.get(cur) || []).find((k) => !used[k])
+      if (e === undefined) break
+      used[e] = 1
+      const [a, b] = edges[e]
+      cur = a === cur ? b : a
+      chain.push(cur)
     }
-  })
-  // Fragments shorter than ~6 world units are just stubs left between two dropped stretches; drop them.
-  return runs.filter((r) => r.length >= 16)   // 16 samples = 16 world units: real border, not a dash
+    return chain
+  }
+  const runs: Pt[][] = []
+  for (let e = 0; e < edges.length; e++) {
+    if (used[e]) continue
+    used[e] = 1
+    const [a, b] = edges[e]
+    const fwd = walk(b)
+    const back = walk(a).reverse()
+    const corners = [...back, a, b, ...fwd]
+    if (corners.length < 12) continue
+    // Corner -> world, then 8 smoothing passes to remove the 0.6-unit staircase (ends stay put).
+    let pts: Pt[] = corners.map((k) => toWorld((k % CW) / W, Math.floor(k / CW) / H))
+    for (let pass = 0; pass < 8; pass++) {
+      const prev = pts
+      pts = prev.map((p, i) => (i === 0 || i === prev.length - 1) ? p
+        : [(prev[i - 1][0] + p[0] * 2 + prev[i + 1][0]) / 4, (prev[i - 1][1] + p[1] * 2 + prev[i + 1][1]) / 4] as Pt)
+    }
+    pts = pts.filter((_, i) => i % 3 === 0 || i === pts.length - 1)
+    // Split at every sample on/near the shore or on water.
+    let run: Pt[] = []
+    for (const q of pts) {
+      const [u, v] = toSheet(q[0], q[1])
+      const wet = !isLandAt(u, v) || inlandAt(u, v) < COAST_SNAP
+      if (wet) { if (run.length >= 6) runs.push(run); run = [] } else run.push(q)
+    }
+    if (run.length >= 6) runs.push(run)
+  }
+  return runs
 }
 
 export default function ColonyBorders() {

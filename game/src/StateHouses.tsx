@@ -5,6 +5,9 @@ import { useMemo } from 'react'
 import { heightAtXZ } from './terrain'
 import { getLayout } from './labelLayout'
 
+/** Houses are a little larger than before so they read at the scale of the horses
+ * and trees, but not so large that they read as barns. */
+const HOUSE_SCALE = 1.18
 const WALL = new THREE.MeshStandardMaterial({ color: '#efe4c8', roughness: 0.85 })
 const ROOF = new THREE.MeshStandardMaterial({ color: '#3a2a22', roughness: 0.8 })
 const BRICK = new THREE.MeshStandardMaterial({ color: '#8a4b38', roughness: 0.9 })
@@ -21,7 +24,7 @@ function roofGeometry(w: number, d: number, h: number) {
 }
 
 function StateHouse({ position, grand }: { position: [number, number, number]; grand: boolean }) {
-  const s = grand ? 1.3 : 1
+  const s = (grand ? 1.3 : 1) * HOUSE_SCALE
   const w = 3.0 * s, d = 1.8 * s, wallH = 1.3 * s, roofH = 0.8 * s
   const roofGeo = useMemo(() => roofGeometry(w + 0.3, d + 0.3, roofH), [w, d, roofH])
   return (

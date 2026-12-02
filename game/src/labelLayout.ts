@@ -3,11 +3,11 @@
 // For each colony we find the "pole of inaccessibility" (the interior point farthest from
 // the border) with a rasterised distance transform, then fit the colony's full name
 // inside the inscribed circle, then keep the state house clear of the title.
-import { COLONY_SHAPES, toWorld, distanceTransform, pointInRing, type Pt } from './terrain'
+import { COLONY_SHAPES, toWorld, toSheet, colonyIndexAt, distanceTransform, pointInRing, type Pt } from './terrain'
 import { COLONIES } from './mapGeometry'
 
-export const HOUSE_R = 2.0 // footprint radius of an ordinary state house, world units
-export const GRAND_HOUSE_R = 2.5 // Independence Hall (Pennsylvania)
+export const HOUSE_R = 3.2 // footprint radius of an ordinary state house, world units
+export const GRAND_HOUSE_R = 4.0 // Independence Hall (Pennsylvania)
 export const houseRadius = (name: string) => (name === 'Pennsylvania' ? GRAND_HOUSE_R : HOUSE_R)
 
 const GRID = 128 // the local rasterisation grid per colony
@@ -91,7 +91,8 @@ export function fitLabel(r: number, aspect: number): { width: number; height: nu
 }
 
 const WORLD_RINGS: Pt[][][] = COLONY_SHAPES.map((sh) => sh.rings.map((r) => r.map(([u, v]) => toWorld(u, v))))
-const insideColony = (ci: number, x: number, z: number) => WORLD_RINGS[ci].some((r) => pointInRing(x, z, r))
+// Membership comes from the shared label grid (terrain.ts), so labels, houses, riders and the tint agree.
+const insideColony = (ci: number, x: number, z: number) => { const [u, v] = toSheet(x, z); return colonyIndexAt(u, v) === ci }
 
 /**
  * Widest label of text aspect `aspect` (height = width / aspect) centred at (cx, cz) whose whole
@@ -116,11 +117,37 @@ function rectFitWidth(ci: number, cx: number, cz: number, aspect: number): numbe
   return lo
 }
 
+/**
+ * The 1776 seat of government (COLONIES[].capital) in world space. If it is not inside its own colony's
+ * outline (or is within 1.5 units of the border/shore), it is moved to the nearest interior point:
+ * a spiral search outward for the closest cell of the colony's own label region that is >= 2 units
+ * from every edge of the colony.
+ */
+export function capitalSeat(ci: number): Pt {
+  const c = COLONIES[ci]
+  const [cx, cz] = toWorld(c.capital.u, c.capital.v)
+  const clear = (x: number, z: number) => {
+    if (!insideColony(ci, x, z)) return false
+    for (const [dx, dz] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) if (!insideColony(ci, x + dx, z + dz)) return false
+    return true
+  }
+  if (clear(cx, cz)) return [cx, cz]
+  for (let r = 0.5; r < 60; r += 0.5) {
+    const n = Math.max(8, Math.round(r * 6))
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2
+      const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r
+      if (clear(x, z)) return [x, z]
+    }
+  }
+  return [cx, cz]
+}
+
 let cached: Layout | null = null
 export function getLayout(aspectOf: AspectFn): Layout {
   if (cached) return cached
-  const houses: HousePlacement[] = COLONIES.map((c) => {
-    const [x, z] = toWorld(c.capital.u, c.capital.v)
+  const houses: HousePlacement[] = COLONIES.map((c, ci) => {
+    const [x, z] = capitalSeat(ci)
     return { name: c.name, x, z, radius: houseRadius(c.name), grand: c.name === 'Pennsylvania' }
   })
   const labels: LabelPlacement[] = []

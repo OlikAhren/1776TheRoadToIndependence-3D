@@ -3,7 +3,7 @@
 // both horizontal (left to right) like the reference map. Transparent canvas textures, no external fonts.
 import * as THREE from 'three'
 import { useMemo } from 'react'
-import { heightAtXZ, toWorld, toSheet, isLandAt, WATER_Y } from './terrain'
+import { heightAtXZ, toWorld, toSheet, isLandAt, WATER_Y, GULF_OF_MEXICO_LABEL } from './terrain'
 import { BRITISH_TERRITORY_LABEL, ATLANTIC_LABEL } from './mapGeometry'
 import { getLayout } from './labelLayout'
 
@@ -112,7 +112,14 @@ export default function MapLabels() {
     const ah = aw / atl.aspect
     const [ax0, az0] = toWorld(ATLANTIC_LABEL.u, ATLANTIC_LABEL.v)
     const af = fitOnSurface(ax0, az0, aw, ah, false)
+    // "GULF OF MEXICO": same style as the Atlantic, on the water south-west of Florida.
+    const gulf = inkTextureLines(['GULF OF', 'MEXICO'], 72, 14, '#e6eef2', 0.4, true)
+    const gw = GULF_OF_MEXICO_LABEL.width
+    const gh = gw / gulf.aspect
+    const [gx0, gz0] = toWorld(GULF_OF_MEXICO_LABEL.u, GULF_OF_MEXICO_LABEL.v)
+    const gf = fitOnSurface(gx0, gz0, gw, gh, false)
     return {
+      gulf: { tex: gulf.tex, width: gw * gf.scale, height: gh * gf.scale, pos: [gf.x, WATER_Y + 0.08, gf.z] as [number, number, number] },
       brit: { tex: brit.tex, width: bw * bf.scale, height: bh * bf.scale, pos: [bf.x, heightAtXZ(bf.x, bf.z) + 0.5, bf.z] as [number, number, number] },
       atl: { tex: atl.tex, width: aw * af.scale, height: ah * af.scale, pos: [af.x, WATER_Y + 0.08, af.z] as [number, number, number] },
     }
@@ -129,6 +136,10 @@ export default function MapLabels() {
       <mesh position={extra.brit.pos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
         <planeGeometry args={[extra.brit.width, extra.brit.height]} />
         <meshBasicMaterial map={extra.brit.tex} transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh position={extra.gulf.pos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
+        <planeGeometry args={[extra.gulf.width, extra.gulf.height]} />
+        <meshBasicMaterial map={extra.gulf.tex} transparent depthWrite={false} toneMapped={false} />
       </mesh>
       {/* Flat on the water, text running west -> east (rotation.x = -PI/2 only). */}
       <mesh position={extra.atl.pos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>

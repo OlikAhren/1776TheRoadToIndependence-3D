@@ -126,6 +126,27 @@ function pointInPoly(pt, poly) {
   }
   return c
 }
+// A crack that was not quite closed can leave a large jump in the traced
+// outline, and the game then draws the border with a gap in it. Bridge jumps
+// this big with a straight connection. (Normal outline edges are long but
+// well under this: the threshold is a safety net, not a resampler.)
+// Distances here are in reference pixels.
+function closeJumps(points, maxJump = 60) {
+  const out = []
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i], b = points[(i + 1) % points.length]
+    out.push(a)
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (d > maxJump) {
+      const steps = Math.ceil(d / 8)
+      for (let k = 1; k < steps; k++) {
+        out.push([a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps])
+      }
+    }
+  }
+  return out
+}
+
 const colonies = polygons.colonies.filter((c) => c.points).map((c) => {
   const cap = CAPITALS[c.name]
   let capPx = null
@@ -170,7 +191,7 @@ const colonies = polygons.colonies.filter((c) => c.points).map((c) => {
   return {
     name: c.name,
     group: GROUP[c.name],
-    polygons: [c.points.map(([x, y]) => [+(x / CW).toFixed(5), +(y / CH).toFixed(5)])],
+    polygons: [closeJumps(c.points).map(([x, y]) => [+(x / CW).toFixed(5), +(y / CH).toFixed(5)])],
     capital: cap ? { name: cap[0], u: capPx[0] / CW, v: capPx[1] / CH } : null,
   }
 })

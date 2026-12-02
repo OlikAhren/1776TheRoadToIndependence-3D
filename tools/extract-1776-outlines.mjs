@@ -30,31 +30,30 @@ const res = await page.evaluate(() => {
   // Dilate the black strokes by one pixel. Read from a separate source array:
   // writing into the array being scanned makes the dilation feed back on
   // itself and swallow the whole image.
+  // Close small gaps in the drawn ink lines before using them as barriers.
+  // A morphological closing (dilate, then erode) bridges a one or two pixel
+  // break in a line without eroding the colony fills around it. A plain wider
+  // dilation would chip the colonies apart instead.
   const black = new Uint8Array(W*H)
   for (let i=0;i<W*H;i++) if (cls[i]===2) black[i]=1
-  const barrier = new Uint8Array(W*H)
+  const dil = new Uint8Array(W*H)
   for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
     if (!black[y*W+x]) continue
-    for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) {
+    for (let dy=-2;dy<=2;dy++) for (let dx=-2;dx<=2;dx++) {
       const nx=x+dx, ny=y+dy
       if (nx<0||ny<0||nx>=W||ny>=H) continue
-      barrier[ny*W+nx]=1
+      dil[ny*W+nx]=1
     }
   }
-  // Hand-added barrier lines where the drawn outline has gaps that let the
-  // flood leak between neighbours: the Connecticut|Rhode Island line and the
-  // Massachusetts|Rhode Island corner (read off the map at 8x zoom).
-  const MANUAL_BARRIERS = [[621,753,639,800],[612,746,628,762]]
-  for (const [x1,y1,x2,y2] of MANUAL_BARRIERS) {
-    const steps = Math.ceil(Math.hypot(x2-x1,y2-y1)*2)
-    for (let i=0;i<=steps;i++) {
-      const x=Math.round(x1+(x2-x1)*i/steps), y=Math.round(y1+(y2-y1)*i/steps)
-      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
-        const nx=x+dx,ny=y+dy
-        if(nx<0||ny<0||nx>=W||ny>=H)continue
-        barrier[ny*W+nx]=1
-      }
+  const barrier = new Uint8Array(W*H)
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+    let all = 1
+    for (let dy=-2;dy<=2 && all;dy++) for (let dx=-2;dx<=2;dx++) {
+      const nx=x+dx, ny=y+dy
+      if (nx<0||ny<0||nx>=W||ny>=H) { all = 0; break }
+      if (!dil[ny*W+nx]) { all = 0; break }
     }
+    if (all) barrier[y*W+x]=1
   }
   const SEEDS = [
     ['New Hampshire', 3, 576, 640], ['Massachusetts', 3, 660, 730], ['Connecticut', 3, 593, 803],
@@ -155,6 +154,76 @@ const res = await page.evaluate(() => {
   function chaikin(p,rounds){for(let r=0;r<rounds;r++){const q=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length]
     q.push([a[0]*0.75+b[0]*0.25,a[1]*0.75+b[1]*0.25]);q.push([a[0]*0.25+b[0]*0.75,a[1]*0.25+b[1]*0.75])}p=q}return p}
   const DIAG=[]
+  // Rhode Island is the small wedge south of Massachusetts, and the line
+  // separating it from Connecticut is broken in the drawing, so the flood
+  // merges it into Massachusetts. Split it back out using the wedge's real
+  // corners (read off the reference at 8x zoom): Massachusetts loses that
+  // wedge, and the notch it leaves is Rhode Island's actual western edge.
+  {
+    const RI_TRI=[[636,752],[670,768],[646,789]]
+    const ma=colonies.find(c=>c.name==='Massachusetts')
+    if(ma&&ma.mask){
+      const riMask=new Uint8Array(W*H)
+      const inside=(x,y)=>{
+        const [ax,ay]=RI_TRI[0],[bx,by]=RI_TRI[1],[cx,cy]=RI_TRI[2]
+        const d1=(x-ax)*(by-ay)-(y-ay)*(bx-ax)
+        const d2=(x-bx)*(cy-by)-(y-by)*(cx-bx)
+        const d3=(x-cx)*(ay-cy)-(y-cy)*(ax-cx)
+        return !((d1<0||d2<0||d3<0)&&(d1>0||d2>0||d3>0))
+      }
+      for(let y=730;y<815;y++)for(let x=600;x<690;x++){
+        const i=y*W+x
+        if(!ma.mask[i])continue
+        if(inside(x,y)){riMask[i]=1;ma.mask[i]=0}
+      }
+      // keep the largest connected piece of the wedge (the flood may have
+      // carried red further inland through the same gap)
+      const seen=new Uint8Array(W*H), pieces=[]
+      for(let s2=0;s2<W*H;s2++){
+        if(!riMask[s2]||seen[s2])continue
+        const st=[s2];seen[s2]=1;const pix=[]
+        while(st.length){
+          const q=st.pop();pix.push(q);const x=q%W,y=(q/W)|0
+          for(const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){
+            if(nx<0||ny<0||nx>=W||ny>=H)continue
+            const m=ny*W+nx
+            if(riMask[m]&&!seen[m]){seen[m]=1;st.push(m)}
+          }
+        }
+        pieces.push(pix)
+      }
+      pieces.sort((a,b)=>b.length-a.length)
+      const kept=new Uint8Array(W*H)
+      if(pieces[0]) for(const q of pieces[0]) kept[q]=1
+      for(let i=0;i<W*H;i++) if(riMask[i]&&!kept[i]) ma.mask[i]=1
+      const ri=colonies.find(c=>c.name==='Rhode Island')
+      if(ri){ri.mask=kept
+        let n=0,sx=0,sy=0,x0=W,x1=0,y0=H,y1=0
+        for(let i=0;i<W*H;i++) if(kept[i]){const x=i%W,y=(i/W)|0;n++;sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+        ri.n=n;ri.cx=sx/n;ri.cy=sy/n;ri.x0=x0;ri.x1=x1;ri.y0=y0;ri.y1=y1
+      }
+    }
+  }
+  // The printed colony names are holes in each colony's fill. Fill them, or
+  // the traced outline carries the lettering as an interior ring and the game
+  // draws a line through the middle of the colony.
+  for (const col of colonies) {
+    if (!col.mask) continue
+    const outside = new Uint8Array(W*H)
+    const st = []
+    for (let x=0;x<W;x++) { st.push(x); st.push((H-1)*W+x) }
+    for (let y=0;y<H;y++) { st.push(y*W); st.push(y*W+W-1) }
+    for (const q of st) if (!col.mask[q]) outside[q]=1
+    while (st.length) {
+      const q=st.pop(), x=q%W, y=(q/W)|0
+      for(const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){
+        if(nx<0||ny<0||nx>=W||ny>=H)continue
+        const m=ny*W+nx
+        if(!outside[m]&&!col.mask[m]){outside[m]=1;st.push(m)}
+      }
+    }
+    for (let i=0;i<W*H;i++) if(!col.mask[i]&&!outside[i]) col.mask[i]=1
+  }
   const outColonies=[]
   for(const col of colonies){
     if(col.mask){ let cnt=0; for(let i=0;i<W*H;i++) if(col.mask[i]) cnt++;
@@ -235,6 +304,12 @@ const res = await page.evaluate(() => {
     for(let i=0;i<W*H;i++) if(!col.mask[i]&&!outside[i]) land[i]=1
   }
 
+  // A stray hairline in the reference near Lake Superior turns into a long
+  // thin channel of water. Fill it back in.
+  for (let y=600;y<680;y++) for (let x=20;x<55;x++) {
+    if (x<0||y<0||x>=W||y>=H) continue
+    land[y*W+x]=1
+  }
   // The legend box sits in open ocean; clear it and its swatches completely.
   for (let y=1400;y<1655;y++) for (let x=490;x<840;x++) {
     if (x<0||y<0||x>=W||y>=H) continue
@@ -243,26 +318,34 @@ const res = await page.evaluate(() => {
 
   // Close thin cracks in the land: the reference map's ink strokes are a few
   // pixels wide and would otherwise become hairline canals in the terrain.
-  // Only short runs with land close on both sides are closed, so the narrow
-  // straits and the inlets stay open.
-  for (let y=0;y<H;y++) {
-    let x=0
-    while (x<W) {
-      if (land[y*W+x]) { x++; continue }
-      const s=x
-      while (x<W && !land[y*W+x]) x++
-      const len=x-s
-      if (len>0 && len<=7) {
-        let lw=false,rw=false
-        for (let k=s-1;k>=Math.max(0,s-9);k--) if (land[y*W+k]) { lw=true; break }
-        for (let k=x;k<Math.min(W,x+9);k++) if (land[y*W+k]) { rw=true; break }
-        if (lw&&rw) for (let k=s;k<x;k++) land[y*W+k]=1
+  // This is a two dimensional closing (dilate, then erode), so a diagonal
+  // stroke is closed too - a row-wise scan misses those, and the game then
+  // draws a broken, dashed border wherever one runs. The Gulf and Florida
+  // coast are left alone: closing there seals the bays.
+  {
+    const dil = new Uint8Array(W*H)
+    for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+      if (!land[y*W+x]) continue
+      for (let dy=-2;dy<=2;dy++) for (let dx=-2;dx<=2;dx++) {
+        const nx=x+dx, ny=y+dy
+        if (nx<0||ny<0||nx>=W||ny>=H) continue
+        if (ny > 1490) continue       // leave the Gulf and Florida coast alone
+        dil[ny*W+nx]=1
       }
+    }
+    for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+      let all = 1
+      for (let dy=-2;dy<=2 && all;dy++) for (let dx=-2;dx<=2;dx++) {
+        const nx=x+dx, ny=y+dy
+        if (nx<0||ny<0||nx>=W||ny>=H) { all = 0; break }
+        if (!dil[ny*W+nx]) { all = 0; break }
+      }
+      if (all) land[y*W+x]=1
     }
   }
 
   // Crop to the sheet region the game will show, and build the land mask PNG.
-  const CX0=0, CY0=0, CX1=850, CY1=1700
+  const CX0=0, CY0=0, CX1=850, CY1=1990
   const cw=CX1-CX0, ch=CY1-CY0
   const mc=document.createElement('canvas'); mc.width=cw; mc.height=ch
   const mctx=mc.getContext('2d')

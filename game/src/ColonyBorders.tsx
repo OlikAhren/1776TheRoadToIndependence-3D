@@ -9,13 +9,13 @@ import { COLONY_SHAPES, getMapField, heightAtXZ, toWorld, toSheet, inlandAt, off
 
 const INK = '#2b1d12'
 const BORDER_W = 0.62
-const COAST_W = 0.85
+const COAST_W = 0.72
 const LIFT = 0.75
 const STEP = 1.0 // world units between border samples
 /** Border segments closer than this to the coast are left to the (thicker) coastline. */
-const COAST_SNAP = 1.2
+const COAST_SNAP = 3.2 // border ends stop this far short of the shore so they never pile onto the coast ribbon
 /** Two colonies' segments closer than this are treated as the same shared edge. */
-const SHARE_DIST = 0.8
+const SHARE_DIST = 3.0
 
 /** Build ribbon triangles for polylines; `lines` are world-space [x,z] runs. */
 function ribbon(lines: Pt[][], width: number, out: { pos: number[]; idx: number[] }) {
@@ -181,7 +181,8 @@ function colonyRuns(): Pt[][] {
       if (run.length) runs.push(run)
     }
   })
-  return runs
+  // Fragments shorter than ~6 world units are just stubs left between two dropped stretches; drop them.
+  return runs.filter((r) => r.length >= 16)   // 16 samples = 16 world units: real border, not a dash
 }
 
 export default function ColonyBorders() {

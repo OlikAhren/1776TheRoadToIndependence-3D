@@ -44,8 +44,18 @@ const fragmentShader = /* glsl */`
   varying vec2 vUv;
   varying vec3 vWorld;
 
+  // Swell height: four travelling sines in different directions (cheap: no texture reads).
   float wave(vec2 p, float t) {
-    return sin(p.x * 0.9 + t * 0.6) * 0.5 + sin(p.y * 1.3 - t * 0.45) * 0.35 + sin((p.x + p.y) * 0.55 + t * 0.3) * 0.25;
+    return sin(p.x * 0.9 + t * 0.9) * 0.5 + sin(p.y * 1.3 - t * 0.7) * 0.4
+         + sin((p.x + p.y) * 0.55 + t * 0.5) * 0.3 + sin((p.x - p.y * 0.7) * 1.9 - t * 1.3) * 0.18;
+  }
+  // Its analytic gradient (d/dx, d/dy), so the surface normal costs no extra wave evaluations.
+  vec2 waveGrad(vec2 p, float t) {
+    float a = cos(p.x * 0.9 + t * 0.9) * 0.45;
+    float b = cos(p.y * 1.3 - t * 0.7) * 0.52;
+    float c = cos((p.x + p.y) * 0.55 + t * 0.5) * 0.165;
+    float d = cos((p.x - p.y * 0.7) * 1.9 - t * 1.3) * 0.342;
+    return vec2(a + c + d, b + c - d * 0.7);
   }
 
   void main() {
@@ -58,11 +68,15 @@ const fragmentShader = /* glsl */`
     float sharp = texture2D(uLandSharp, toSheetUv(vWorld.xz)).r;
     // East of the sheet is open Atlantic: the clamped edge column would otherwise read as land
     // wherever the northern land touches the east edge (a pale foam band across the sea).
-    float eastOpen = step(1.0, toSheetUv(vWorld.xz).x);
+    // The same goes for the water north of the sheet's top edge (its edge row is land).
+    vec2 suv = toSheetUv(vWorld.xz);
+    float eastOpen = max(step(1.0, suv.x), step(suv.y, 0.0));
     land *= 1.0 - eastOpen;
     sharp *= 1.0 - eastOpen;
 
-    float w = wave(vWorld.xz * 0.9, uTime);
+    vec2 wp = vWorld.xz * 0.9;
+    float w = wave(wp, uTime);
+    vec2 g = waveGrad(wp, uTime);
     // Fine, fast texture rather than wide bands: a low-frequency modulation here
     // turns every shoreline into a striped ribbon.
     float foam = smoothstep(0.34, 0.72, land) * (0.9 + 0.1 * sin(uTime * 2.4 + vWorld.x * 5.0 + vWorld.z * 4.0));
@@ -72,9 +86,13 @@ const fragmentShader = /* glsl */`
     color = mix(color, uFoam, foam * 0.55);
 
     // Sun glint on the swell.
-    vec3 n = normalize(vec3(w * 0.10, 1.0, w * 0.07));
-    float spec = pow(max(dot(reflect(-uSunDir, n), normalize(cameraPosition - vWorld)), 0.0), 48.0);
-    color += vec3(1.0, 0.93, 0.78) * spec * 0.30 * (1.0 - depth * 0.4);
+    // Surface normal from the swell gradient (strong tilt = visibly wavy), lit by the sun.
+    vec3 n = normalize(vec3(-g.x * 0.42, 1.0, -g.y * 0.42));
+    float spec = pow(max(dot(reflect(-uSunDir, n), normalize(cameraPosition - vWorld)), 0.0), 36.0);
+    color += vec3(1.0, 0.93, 0.78) * spec * 0.85 * (1.0 - depth * 0.3);
+    // Crests lighter, troughs darker, so the swell reads even away from the glint.
+    color *= 1.0 + w * 0.13;
+    color += vec3(0.05, 0.07, 0.08) * smoothstep(0.55, 1.0, w) * (0.4 + depth * 0.6);
 
     // Subtle banding, like an old map's engraved water.
     color += vec3(0.006, 0.008, 0.010) * sin(vWorld.z * 0.9 + uTime * 0.16) * (0.25 + depth * 0.35);

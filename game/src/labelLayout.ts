@@ -14,7 +14,10 @@ const GRID = 128 // the local rasterisation grid per colony
 const PAD = 2 // empty cells around the shape so the border cells have distance 0
 const FIT = 0.9 // label width and height <= 2 * inscribedRadius * FIT
 const OVERHANG = 1.15 // small colonies may overhang the polygon by up to 15%
-const MIN_W = 7.5 // legibility floor for the label width, world units
+const MIN_W = 9 // legibility floor for the label width, world units
+/** Per-colony label overrides: Rhode Island's wedge is tiny, so its name gets a larger floor and overhang. */
+const MIN_W_FOR: Record<string, number> = { 'Rhode Island': 11 }
+const OVERHANG_FOR: Record<string, number> = { 'Rhode Island': 1.6 }
 const MAX_W = 48 // and a cap so big colonies do not get billboard-sized names (colonies are ~45% bigger now)
 
 export interface Candidate { x: number; z: number; r: number } // world position + inscribed radius (world units)
@@ -146,7 +149,8 @@ export function getLayout(aspectOf: AspectFn): Layout {
     // Per-colony fit helper: polygon-true rectangle fit, falling back to the legibility overhang rule.
     const fitFor = (cix: number, c: Candidate, asp: number) => {
       let width = rectFitWidth(cix, c.x, c.z, asp)
-      if (width < MIN_W) width = Math.max(width, Math.min(MIN_W, 2 * Math.max(c.r, 0.01) * OVERHANG * asp, 2 * Math.max(c.r, 0.01) * OVERHANG))
+      const minW = MIN_W_FOR[name] ?? MIN_W, over = OVERHANG_FOR[name] ?? OVERHANG
+      if (width < minW) width = Math.max(width, Math.min(minW, 2 * Math.max(c.r, 0.01) * over * asp, 2 * Math.max(c.r, 0.01) * over))
       return { width, height: width / asp }
     }
     // A candidate is acceptable if the label (a) keeps the house clear: centre distance

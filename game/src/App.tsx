@@ -20,9 +20,10 @@ const DPR_CAP = 1.5
 // the crowded New England colonies stay legible while the southern colonies
 // still read as a lit diorama.
 const FOV = 44
-// 58 degrees: steep enough that New England is not crushed by perspective,
-// still oblique enough to read as a lit model rather than a flat chart.
-const ALPHA = (58 * Math.PI) / 180
+// Camera ELEVATION above the ground plane: 42 degrees (it was 32), i.e. about 10 degrees more
+// overhead, still far from top-down. OrbitControls measures its polar angle from the vertical, so
+// the polar limits below are PI/2 - ALPHA. (The band maths and the start position use the elevation.)
+const ALPHA = (42 * Math.PI) / 180
 const BAND_N = Math.sin(ALPHA) / Math.tan(ALPHA - (FOV * Math.PI) / 360) - Math.cos(ALPHA)
 const BAND_S = Math.cos(ALPHA) - Math.sin(ALPHA) / Math.tan(ALPHA + (FOV * Math.PI) / 360)
 
@@ -53,13 +54,19 @@ for (const ring of PA.polygons) for (const [u, v] of ring) {
 const PA_X = ((pu0 + pu1) / 2 - 0.5) * MAP_W, PA_Z = ((pv0 + pv1) / 2 - 0.5) * MAP_D
 const DEFAULT_BAND = 250
 const DEFAULT_DIST = DEFAULT_BAND / (BAND_N + BAND_S)
-// Zoomed all the way out the frame spans ~560 units of ground: the thirteen colonies with room to spare.
-const MAX_DIST = 760 / (BAND_N + BAND_S)
+// The playable area: the thirteen colonies plus their immediate surroundings. The visible ground
+// band at distance d is (BAND_N + BAND_S) * d deep, so the maximum zoom-out fixes the deepest view:
+// MAX_BAND covers the colonies (about 386 units north-south) plus a margin.
+const MAX_BAND = 770
+const MAX_DIST = MAX_BAND / (BAND_N + BAND_S)
 const MIN_DIST = 35
 // The ground band is [z - BAND_N d, z + BAND_S d] around the camera target's z; offset the target
 // so Pennsylvania sits at the middle of the frame rather than at the band's far edge.
 const TARGET0 = new THREE.Vector3(PA_X, 0, PA_Z)
-const PAN_X = 150 // horizontal pan limit either side of the colonies' centre, world units
+const PAN_X = 105 // horizontal pan limit either side of the colonies' centre, world units
+// The visible band may reach this far past the colonies: some western land and the north-east
+// shore up north, and Florida and the Gulf in the south, but not acres of blank water or terrain.
+const EDGE_N = 60, EDGE_S = 210
 
 /** Keeps the pan inside the colonies; re-clamps after every control change and resize. */
 function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl | null> }) {
@@ -74,12 +81,12 @@ function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl 
     const c = controls.current
     if (!c) return
     const dist = camera.position.distanceTo(c.target)
-    // Z: the view centre may roam the colonies' depth (plus a margin) but the allowance shrinks to
-    // a small slack as the view zooms out to MAX_DIST, so the map can never be pushed off the sheet.
-    const cz = (COL_Z0 + COL_Z1) / 2
-    const zoomedIn = 1 - Math.min(1, dist / MAX_DIST) // 0 fully out .. 1 fully in
-    const halfZ = 30 + ((COL_Z1 - COL_Z0) / 2 + 30) * zoomedIn
-    const tz = THREE.MathUtils.clamp(c.target.z, cz - halfZ, cz + halfZ)
+    // Z: the whole visible band [t - BAND_N d, t + BAND_S d] must stay inside the playable strip
+    // [COL_Z0 - EDGE_N, COL_Z1 + EDGE_S]. Zoomed out to MAX_DIST the band exactly fits it, so the
+    // allowance shrinks to nothing; if the band is ever deeper than the strip, centre on it.
+    const zLo = COL_Z0 - EDGE_N + BAND_N * dist
+    const zHi = COL_Z1 + EDGE_S - BAND_S * dist
+    const tz = zLo > zHi ? (COL_Z0 - EDGE_N + COL_Z1 + EDGE_S) / 2 : THREE.MathUtils.clamp(c.target.z, zLo, zHi)
     // X: the thirteen colonies stay roughly centred: the view centre may move at most PAN_X (150)
     // world units either side of their centre.
     const cx = (COL_X0 + COL_X1) / 2
@@ -142,8 +149,8 @@ export default function App() {
           screenSpacePanning={false}
           minDistance={MIN_DIST}
           maxDistance={MAX_DIST}
-          minPolarAngle={ALPHA}
-          maxPolarAngle={ALPHA}
+          minPolarAngle={Math.PI / 2 - ALPHA}
+          maxPolarAngle={Math.PI / 2 - ALPHA}
           enableDamping
           dampingFactor={0.08}
           rotateSpeed={0.5}

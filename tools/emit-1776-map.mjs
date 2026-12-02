@@ -17,7 +17,8 @@ const statesRaw = fs.readFileSync(path.join(REF, 'ne_50m_admin_1_states_province
 
 const CROP = polygons.crop || [0, 0, 850, 1700]
 const CW = CROP[2] - CROP[0], CH = CROP[3] - CROP[1]
-const MAP_W = 310, MAP_D = 620           // world units; MAP_W / MAP_D = the crop's aspect
+const MAP_W = 310                       // world units; MAP_D follows the crop's aspect
+const MAP_D = Math.round(MAP_W * (CH / CW))
 
 const GROUP = {
   'New Hampshire': 'newEngland', 'Massachusetts': 'newEngland', 'Rhode Island': 'newEngland',
@@ -142,8 +143,28 @@ const colonies = polygons.colonies.filter((c) => c.points).map((c) => {
     let cx = 0, cy = 0
     for (const [x, y] of c.points) { cx += x; cy += y }
     cx /= c.points.length; cy /= c.points.length
-    for (let t = 0; t < 40 && !pointInPoly(capPx, c.points); t++) {
+    for (let t = 0; t < 60 && !pointInPoly(capPx, c.points); t++) {
       capPx = [capPx[0] + (cx - capPx[0]) * 0.08, capPx[1] + (cy - capPx[1]) * 0.08]
+    }
+    // If it still is not inside (a very small colony, like Rhode Island's
+    // wedge), put the seat of government at the deepest interior point
+    // instead - the point furthest from every edge.
+    if (!pointInPoly(capPx, c.points)) {
+      let px0 = Infinity, px1 = -Infinity, py0 = Infinity, py1 = -Infinity
+      for (const [x, y] of c.points) {
+        if (x < px0) px0 = x; if (x > px1) px1 = x
+        if (y < py0) py0 = y; if (y > py1) py1 = y
+      }
+      let best = null, bestD = -1
+      for (let gy = py0; gy <= py1; gy += 0.5) {
+        for (let gx = px0; gx <= px1; gx += 0.5) {
+          if (!pointInPoly([gx, gy], c.points)) continue
+          let d = Infinity
+          for (const [ex, ey] of c.points) d = Math.min(d, Math.hypot(gx - ex, gy - ey))
+          if (d > bestD) { bestD = d; best = [gx, gy] }
+        }
+      }
+      if (best) capPx = best
     }
   }
   return {

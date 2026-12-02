@@ -3,3 +3,6 @@ dist/
 .DS_Store
 *.log
 *.tsbuildinfo
+
+# local owner reference material (screenshots, briefs)
+refs/

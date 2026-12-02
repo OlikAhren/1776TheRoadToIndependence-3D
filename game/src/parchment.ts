@@ -43,6 +43,8 @@ export interface ParchmentOptions {
   base?: string
   edge?: string
   seed?: number
+  /** No edge burn or vignette: the texture tiles invisibly (used on the terrain). */
+  seamless?: boolean
 }
 
 /**
@@ -64,7 +66,7 @@ export function makeParchment(opts: ParchmentOptions = {}): THREE.CanvasTexture 
   grad.addColorStop(0, '#eadcba')
   grad.addColorStop(0.55, base)
   grad.addColorStop(1, edge)
-  ctx.fillStyle = grad
+  ctx.fillStyle = opts.seamless ? base : grad
   ctx.fillRect(0, 0, size, size)
 
   // Paper fibre.
@@ -90,7 +92,8 @@ export function makeParchment(opts: ParchmentOptions = {}): THREE.CanvasTexture 
   }
   ctx.restore()
 
-  // Deckled, slightly burnt edges.
+  // Deckled, slightly burnt edges (skipped for tiling textures: they would draw a grid).
+  if (!opts.seamless) {
   const edgeGrad = ctx.createLinearGradient(0, 0, 0, size)
   edgeGrad.addColorStop(0, 'rgba(70, 44, 18, 0.45)')
   edgeGrad.addColorStop(0.06, 'rgba(70, 44, 18, 0)')
@@ -105,6 +108,7 @@ export function makeParchment(opts: ParchmentOptions = {}): THREE.CanvasTexture 
   edgeGrad2.addColorStop(1, 'rgba(70, 44, 18, 0.4)')
   ctx.fillStyle = edgeGrad2
   ctx.fillRect(0, 0, size, size)
+  }
 
   const tex = new THREE.CanvasTexture(canvas)
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping

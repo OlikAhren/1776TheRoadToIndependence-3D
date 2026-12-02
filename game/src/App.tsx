@@ -1,11 +1,13 @@
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useThree } from '@react-three/fiber'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import * as THREE from 'three'
 import GameScene from './GameScene'
 import Hud from './Hud'
+import { COLONIES, MAP_W, MAP_D } from './mapGeometry'
+import { loadMapField } from './terrain'
 
 // Cap the pixel ratio: fill rate scales with the square of the ratio, and a
 // 3x display would shade 9x the pixels of 1x. Classroom Chromebooks are
@@ -18,24 +20,42 @@ const DPR_CAP = 1.5
 // the crowded New England colonies stay legible while the southern colonies
 // still read as a lit diorama.
 const FOV = 44
-const ALPHA = (52 * Math.PI) / 180
+// 58 degrees: steep enough that New England is not crushed by perspective,
+// still oblique enough to read as a lit model rather than a flat chart.
+const ALPHA = (58 * Math.PI) / 180
 const BAND_N = Math.sin(ALPHA) / Math.tan(ALPHA - (FOV * Math.PI) / 360) - Math.cos(ALPHA)
 const BAND_S = Math.cos(ALPHA) - Math.sin(ALPHA) / Math.tan(ALPHA + (FOV * Math.PI) / 360)
 
-// The thirteen colonies in world units: z about -59..+137 (New Hampshire's
-// northern tip to Georgia's southern border), x about 15..+68.
-const COL_Z0 = -59, COL_Z1 = 137, COL_X0 = 15, COL_X1 = 68
+// The thirteen colonies in world units, computed at runtime from the authoritative
+// outlines: the bounding box of every ring, sheet (u, v) -> world (x, z).
+let cu0 = Infinity, cu1 = -Infinity, cv0 = Infinity, cv1 = -Infinity
+for (const c of COLONIES) for (const ring of c.polygons) for (const [u, v] of ring) {
+  if (u < cu0) cu0 = u
+  if (u > cu1) cu1 = u
+  if (v < cv0) cv0 = v
+  if (v > cv1) cv1 = v
+}
+const COL_X0 = (cu0 - 0.5) * MAP_W, COL_X1 = (cu1 - 0.5) * MAP_W
+const COL_Z0 = (cv0 - 0.5) * MAP_D, COL_Z1 = (cv1 - 0.5) * MAP_D
 
 // How far past the colonies' own borders the view may reach: a little land
-// north (Canada), and none to the south - Georgia's border is the bottom edge.
+// north, and none to the south.
 const MARGIN_N = 6, MARGIN_S = 1
 
-// Fit the band to the colonies, so the default view shows all thirteen and
-// zooming out never reveals an empty margin.
-const DEFAULT_DIST = (COL_Z1 + MARGIN_S - (COL_Z0 - MARGIN_N)) / (BAND_N + BAND_S)
+// Fit the band to the colonies' north-south extent. The ground band seen from
+// distance d spans (BAND_N + BAND_S) * d along z, so choosing
+//   d = (colony depth + margins) / (BAND_N + BAND_S)
+// makes the default (and maximum) view exactly cover the colonies, and zooming
+// out never reveals anything past their borders. The target is then placed so
+// the band's north edge lands on the northern border (minus the margin).
+// A little wider than the colonies' own extent: the coast and the western
+// territory have to be on screen too, not just the thirteen outlines.
+const DEFAULT_DIST = ((COL_Z1 + MARGIN_S - (COL_Z0 - MARGIN_N)) / (BAND_N + BAND_S)) * 1.18
 const MAX_DIST = DEFAULT_DIST
 const MIN_DIST = 35
-const TARGET0 = new THREE.Vector3(41.8, 0, COL_Z0 - MARGIN_N + BAND_N * DEFAULT_DIST)
+// The colonies run diagonally, and the near (southern) end is seen at a shallow
+// angle, so the view is nudged west to keep Georgia whole; Maine still has room.
+const TARGET0 = new THREE.Vector3((COL_X0 + COL_X1) / 2 - 35, 0, COL_Z0 - MARGIN_N + BAND_N * DEFAULT_DIST)
 
 /** Keeps the pan inside the colonies; re-clamps after every control change and resize. */
 function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl | null> }) {
@@ -50,9 +70,6 @@ function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl 
     const c = controls.current
     if (!c) return
     const dist = camera.position.distanceTo(c.target)
-    // Horizontal fov from the vertical fov and aspect; width at the target distance.
-    const hFov = 2 * Math.atan(Math.tan((FOV * Math.PI) / 360) * aspectRef.current)
-    const spanX = 2 * dist * Math.tan(hFov / 2)
     // Z: the visible band must stay within the colonies (+ small margin). If the band
     // is larger than the colonies, centre on them instead.
     const zLo = COL_Z0 - MARGIN_N + BAND_N * dist
@@ -64,8 +81,11 @@ function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl 
     // The colonies must stay inside the middle 50% of the view: the view may
     // not shift by more than a quarter of its width minus the colonies' own
     // half-width.
-    const cx = (COL_X0 + COL_X1) / 2, colHalf = (COL_X1 - COL_X0) / 2
-    const maxOff = Math.max(0, spanX / 4 - colHalf)
+    // The colonies are wider than the frame itself, so the "middle 50%" rule
+    // cannot mean "the whole colony inside the middle half". It means the view
+    // stays over the colonies: a fixed allowance either side of their centre.
+    const cx = (COL_X0 + COL_X1) / 2
+    const maxOff = 70
     const tx = THREE.MathUtils.clamp(c.target.x, cx - maxOff, cx + maxOff)
     const dx = tx - c.target.x, dz = tz - c.target.z
     if (dx !== 0 || dz !== 0) {
@@ -88,6 +108,12 @@ function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl 
 
 export default function App() {
   const controls = useRef<OrbitControlsImpl>(null)
+  // The scene needs the land mask decoded before it can build terrain, borders and labels.
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState(false)
+  useEffect(() => { loadMapField().then(() => setReady(true), () => setError(true)) }, [])
+  if (error) return <div style={{ color: '#eee', padding: 20 }}>The map could not be loaded.</div>
+  if (!ready) return <div style={{ position: 'fixed', inset: 0, background: '#101a24', color: '#d9c49b', fontFamily: 'Georgia, serif', padding: 20 }}>Unrolling the map…</div>
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
       <Canvas

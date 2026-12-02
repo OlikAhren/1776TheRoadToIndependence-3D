@@ -4,17 +4,15 @@
 import React from 'react'
 import * as THREE from 'three'
 import { useMemo } from 'react'
-import { buildHeightField, toWorld, heightAt, isLandAt, RIDGE, distanceToPolyline, colonyAt, MAP_U0, MAP_U1, MAP_V0, MAP_V1 } from './terrain'
-import { COLONIES } from './mapData'
+import { toWorld, heightAt, isLandAt, inlandAt, distanceToPolyline, colonyIndexAt, mulberry32, BEACH_W } from './terrain'
+import { COLONIES, RIDGE } from './mapGeometry'
 
-function mulberry32(seed: number) {
-  return () => {
-    seed |= 0; seed = (seed + 0x6D2B79F5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+/** Total trees, and the share of each zone. */
+export const TREE_COUNT = 1100
+const RIDGE_SHARE = 0.45 // dense band along the Appalachians (within RIDGE_BAND of the crest, sheet units)
+const WEST_SHARE = 0.40 // broad scatter over British territory
+// the remaining 15% are sparse trees inside the colonies
+const RIDGE_BAND = 0.03
 
 /** A hand-built tree: tapered trunk plus layered foliage cones. */
 function makeTreeGeometry(): THREE.BufferGeometry {
@@ -73,40 +71,39 @@ function mergeGeometries(geoms: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return out
 }
 
-export default function Forest({ count = 600 }: { count?: number }) {
+export default function Forest({ count = TREE_COUNT }: { count?: number }) {
   const { geometry, matrices } = useMemo(() => {
-    buildHeightField()
     const rand = mulberry32(424242)
     const treeGeo = makeTreeGeometry()
     const matrices: THREE.Matrix4[] = []
     const dummy = new THREE.Object3D()
-
-    // Capital clearings, so the state houses are not buried in trees.
-    const capitals = Object.values(COLONIES).map((c) => c.capital)
+    const capitals = COLONIES.map((c) => toWorld(c.capital.u, c.capital.v))
+    const quota = { ridge: Math.round(count * RIDGE_SHARE), west: Math.round(count * WEST_SHARE), colony: 0 }
+    quota.colony = count - quota.ridge - quota.west
+    const got = { ridge: 0, west: 0, colony: 0 }
 
     let tries = 0
-    while (matrices.length < count && tries < count * 200) {
+    while (matrices.length < count && tries < count * 400) {
       tries++
-      // Candidates are drawn over the whole extended sheet.
-      const u = MAP_U0 + rand() * (MAP_U1 - MAP_U0)
-      const v = MAP_V0 + rand() * (MAP_V1 - MAP_V0)
-      if (!isLandAt(u, v)) continue
-      const h = heightAt(u, v)
-      if (h < 1.0 || h > 8) continue // no trees on beaches or bare peaks
-      // Concentrate trees along the mountain range: near-certain within 0.10 of
-      // the RIDGE, rare elsewhere.
-      const nearRidge = distanceToPolyline(u, v, RIDGE) < 0.10
-      if (rand() > (nearRidge ? 0.95 : 0.06)) continue
-      // Colony interiors stay sparse (but not empty).
-      if (colonyAt(u, v) && rand() > 0.2) continue
-      let tooClose = false
-      for (const [cu, cv] of capitals) {
-        if (Math.hypot(cu - u, cv - v) < 0.028) { tooClose = true; break }
-      }
-      if (tooClose) continue
-
+      // Candidates over the whole sheet; the zone tests below decide what is kept.
+      const u = rand(), v = rand()
+      if (!isLandAt(u, v)) continue // also excludes the lakes and the sea
+      if (inlandAt(u, v) < BEACH_W + 2) continue // not on the beach / cliff lip
+      const colony = colonyIndexAt(u, v) >= 0
+      const nearRidge = distanceToPolyline(u, v, RIDGE) < RIDGE_BAND
+      let zone: 'ridge' | 'west' | 'colony'
+      if (nearRidge) zone = 'ridge'
+      else if (colony) zone = 'colony'
+      else zone = 'west'
+      if (got[zone] >= quota[zone]) continue
       const [wx, wz] = toWorld(u, v)
-      const scale = 0.72 + rand() * 0.7 + Math.min(0.3, h / 20)
+      let tooClose = false
+      for (const [cx, cz] of capitals) if (Math.hypot(cx - wx, cz - wz) < 5) { tooClose = true; break }
+      if (tooClose) continue
+      got[zone]++
+
+      const h = heightAt(u, v)
+      const scale = 0.8 + rand() * 0.7
       dummy.position.set(wx, h - 0.15, wz)
       dummy.rotation.y = rand() * Math.PI * 2
       dummy.scale.set(scale * (0.85 + rand() * 0.3), scale, scale * (0.85 + rand() * 0.3))

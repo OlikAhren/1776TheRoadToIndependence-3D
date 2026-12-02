@@ -3,17 +3,8 @@
 // the optional `orders` prop (see RiderOrder); for now it is intentionally unused.
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { COLONIES } from './mapData'
-import { heightAt, isLandAt, pointInPolygon, toWorld } from './terrain'
-
-function mulberry32(seed: number) {
-  return () => {
-    seed |= 0; seed = (seed + 0x6D2B79F5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+import { COLONIES } from './mapGeometry'
+import { heightAt, inlandAt, pointInRing, toWorld, mulberry32 } from './terrain'
 
 /** Future hook: ride rider `riderIndex` to the capital of `toColony`. Not acted on yet. */
 export interface RiderOrder { riderIndex: number; toColony: string }
@@ -77,22 +68,23 @@ function makeHorse(): THREE.Group {
 }
 
 
-/** Rejection-sample a point inside a colony polygon, on land, with a small margin from the border. */
+/** Rejection-sample a point inside a colony's largest ring, on land, clear of the border and coast. */
 function pickPoint(name: string, rand: () => number): [number, number] {
-  const pts = COLONIES[name].points
-  const us = pts.map((p) => p[0]), vs = pts.map((p) => p[1])
+  const col = COLONIES.find((c) => c.name === name)!
+  const ring = col.polygons.reduce((a, b) => (b.length > a.length ? b : a))
+  const us = ring.map((p) => p[0]), vs = ring.map((p) => p[1])
   const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs)
-  const m = 0.012 // keep clear of the coast / border so a rider never stands on the cliff edge
-  for (let k = 0; k < 2000; k++) {
+  const m = 0.012 // sheet units: keep clear of the border so a rider never stands on the line
+  for (let k = 0; k < 4000; k++) {
     const u = u0 + rand() * (u1 - u0)
     const v = v0 + rand() * (v1 - v0)
-    if (!pointInPolygon(u, v, pts)) continue
-    if (!pointInPolygon(u + m, v, pts) || !pointInPolygon(u - m, v, pts) ||
-        !pointInPolygon(u, v + m, pts) || !pointInPolygon(u, v - m, pts)) continue
-    if (!isLandAt(u, v) || !isLandAt(u + m, v)) continue
+    if (!pointInRing(u, v, ring)) continue
+    if (!pointInRing(u + m, v, ring) || !pointInRing(u - m, v, ring) ||
+        !pointInRing(u, v + m, ring) || !pointInRing(u, v - m, ring)) continue
+    if (inlandAt(u, v) < 6) continue // off the beach and the cliff edge
     return [u, v]
   }
-  return COLONIES[name].capital
+  return [col.capital.u, col.capital.v]
 }
 
 export default function Riders({ orders: _orders }: { orders?: RiderOrder[] }) {

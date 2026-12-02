@@ -1,6 +1,5 @@
 // The whole scene: terrain, ocean, mountains, forest, borders, labels, state houses and riders, lit like a
 // lit model on an old map table.
-import { useMemo } from 'react'
 import * as THREE from 'three'
 import { EffectComposer, Bloom, SMAA, Vignette } from '@react-three/postprocessing'
 import Terrain from './Terrain'
@@ -11,12 +10,16 @@ import ColonyBorders from './ColonyBorders'
 import MapLabels from './MapLabels'
 import StateHouses from './StateHouses'
 import Riders from './Riders'
-import { makeLandMask } from './landMask'
+import { getMapField } from './terrain'
 
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.72, 0.42).normalize()
 
 export default function GameScene() {
-  const landMask = useMemo(() => makeLandMask(), [])
+  // The sea mask for the Ocean shader: a lightly blurred copy of the land mask, so the foam
+  // and depth gradients fade softly off the shore. (getMapField is ready: App waits for it.)
+  const field = getMapField()
+  const landMask = field.blurTexture
+  const landSharp = field.texture
 
   return (
     <>
@@ -29,10 +32,10 @@ export default function GameScene() {
         shadow-mapSize={[2048, 2048]}
         shadow-camera-near={20}
         shadow-camera-far={520}
-        shadow-camera-left={-300}
-        shadow-camera-right={300}
-        shadow-camera-top={380}
-        shadow-camera-bottom={-380}
+        shadow-camera-left={-230}
+        shadow-camera-right={230}
+        shadow-camera-top={300}
+        shadow-camera-bottom={-300}
         shadow-bias={-0.0006}
         shadow-normalBias={0.06}
       />
@@ -42,11 +45,11 @@ export default function GameScene() {
       {/* A soft rim from the Atlantic. */}
       <directionalLight position={[120, 60, 140]} intensity={0.5} color="#a9c8e0" />
 
-      <Ocean landMask={landMask} sunDir={SUN_DIR} />
+      <Ocean landMask={landMask} landSharp={landSharp} sunDir={SUN_DIR} />
       <Terrain />
       <ColonyBorders />
       <Mountains />
-      <Forest count={600} />
+      <Forest />
       <MapLabels />
       <StateHouses />
       <Riders />

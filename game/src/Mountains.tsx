@@ -1,38 +1,47 @@
-// Old-map mountain glyphs: small angular peaks marching along the Appalachian
-// ridge, like the engraved ranges on the antique reference map. One InstancedMesh.
+// Old-map mountain glyphs: faceted grey-brown rock peaks marching along the Appalachian
+// RIDGE in staggered rows, like the engraved ranges on the antique map. One InstancedMesh.
 import * as THREE from 'three'
 import { useMemo } from 'react'
-import { RIDGE, heightAt, isLandAt, toWorld } from './terrain'
+import { heightAt, isLandAt, toWorld, mulberry32 } from './terrain'
+import { RIDGE } from './mapGeometry'
 
-const COUNT = 190
-const ROW_OFFSET = 0.042 // normalised units either side of the ridge line
+export const MOUNTAIN_COUNT = 240
+const ROWS = [-0.020, 0, 0.020] // sheet-space offsets perpendicular to the crest: three staggered rows
+const MIN_H = 2, MAX_H = 5 // world units tall
 
-function mulberry32(seed: number) {
-  return () => {
-    seed |= 0; seed = (seed + 0x6D2B79F5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+/**
+ * A rocky peak: a 5- or 6-sided pyramid with a jittered apex and a pinched, uneven rim so
+ * no two faces are alike. Non-indexed -> every face has its own normal (flat shading).
+ * Base on y = 0, unit height, roughly unit width.
+ */
+function makePeakGeometry(sides: number, seed: number): THREE.BufferGeometry {
+  const rand = mulberry32(seed)
+  const ring: [number, number, number][] = []
+  for (let i = 0; i < sides; i++) {
+    const a = (i / sides) * Math.PI * 2 + (rand() - 0.5) * 0.35
+    const r = 0.5 * (0.8 + rand() * 0.4)
+    ring.push([Math.cos(a) * r, 0, Math.sin(a) * r])
   }
-}
-
-/** A 4-sided pyramid with a slightly off-centre apex, base on y = 0, unit size. */
-function makePeakGeometry(): THREE.BufferGeometry {
-  const a = [-0.5, 0, -0.5], b = [0.5, 0, -0.5], c = [0.5, 0, 0.5], d = [-0.5, 0, 0.5]
-  const apex = [0.08, 1, -0.05]
-  const tris = [a, b, apex, b, c, apex, c, d, apex, d, a, apex, a, d, c, a, c, b]
+  const apex: [number, number, number] = [(rand() - 0.5) * 0.16, 1, (rand() - 0.5) * 0.16]
+  const tris: number[][] = []
+  for (let i = 0; i < sides; i++) {
+    tris.push(ring[i], ring[(i + 1) % sides], apex)
+    // The underside is never seen, but keep the solid closed for shadow casting.
+    tris.push(ring[(i + 1) % sides], ring[i], [0, 0, 0])
+  }
   const pos = new Float32Array(tris.length * 3)
   tris.forEach((p, i) => pos.set(p, i * 3))
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-  g.computeVertexNormals() // non-indexed -> each face keeps its own normal (faceted)
+  g.computeVertexNormals()
   return g
 }
 
 export default function Mountains() {
   const { geometry, matrices } = useMemo(() => {
     const rand = mulberry32(1776)
-    // Cumulative arc length along the ridge, so peaks are spaced evenly along it.
+    // Cumulative arc length along the RIDGE (sheet units) so peaks are spaced evenly along it
+    // from the first point (Quebec) to the last (Alabama).
     const segLen: number[] = []
     let total = 0
     for (let i = 0; i < RIDGE.length - 1; i++) {
@@ -41,34 +50,37 @@ export default function Mountains() {
     }
     const matrices: THREE.Matrix4[] = []
     const dummy = new THREE.Object3D()
-    for (let k = 0; k < COUNT; k++) {
-      const row = k % 2 === 0 ? -1 : 1
-      let s = ((k >> 1) + 0.5 + (rand() - 0.5) * 0.7) / (COUNT / 2) * total
+    const perRow = Math.ceil(MOUNTAIN_COUNT / ROWS.length)
+    const attempts = perRow * 3
+    // Two merged peak shapes (5- and 6-sided) would need two meshes; instead use ONE 6-sided
+    // geometry whose per-instance non-uniform scale and yaw give plenty of variety.
+    for (let k = 0; k < attempts && matrices.length < MOUNTAIN_COUNT; k++) {
+      const row = k % ROWS.length
+      const idxInRow = Math.floor(k / ROWS.length)
+      // Stagger: odd rows are shifted half a spacing along the crest.
+      let s = ((idxInRow + 0.5 + (row === 1 ? 0.5 : 0) + (rand() - 0.5) * 0.5) / perRow) * total
       s = Math.max(0, Math.min(total - 1e-6, s))
       let i = 0
       while (s > segLen[i]) { s -= segLen[i]; i++ }
       const t = s / segLen[i]
       const [ax, ay] = RIDGE[i], [bx, by] = RIDGE[i + 1]
-      // Unit tangent and its perpendicular; rows sit +-ROW_OFFSET (plus jitter) off the line.
       const tx = bx - ax, ty = by - ay
       const tl = Math.hypot(tx, ty)
       const px = -ty / tl, py = tx / tl
-      const off = row * ROW_OFFSET + (rand() - 0.5) * 0.02
+      const off = ROWS[row] + (rand() - 0.5) * 0.008
       const u = ax + tx * t + px * off
       const v = ay + ty * t + py * off
       if (!isLandAt(u, v)) continue
-      // Small glyphs, like the engraved peaks on the antique map. A tree is
-      // roughly 1.5 units tall, so a peak should read as a little mountain,
-      // not a wall.
-      const size = 1.05 + rand() * 1.5
+      const h = MIN_H + rand() * (MAX_H - MIN_H)
+      const w = h * (0.9 + rand() * 0.6)
       const [wx, wz] = toWorld(u, v)
-      dummy.position.set(wx, heightAt(u, v) - 0.15, wz)
+      dummy.position.set(wx, heightAt(u, v) - 0.1, wz)
       dummy.rotation.set(0, rand() * Math.PI * 2, 0)
-      dummy.scale.set(size * (0.85 + rand() * 0.3), size * (0.9 + rand() * 0.2), size * (0.85 + rand() * 0.3))
+      dummy.scale.set(w, h, w * (0.8 + rand() * 0.4))
       dummy.updateMatrix()
       matrices.push(dummy.matrix.clone())
     }
-    return { geometry: makePeakGeometry(), matrices }
+    return { geometry: makePeakGeometry(6, 1776), matrices }
   }, [])
 
   return (
@@ -83,7 +95,7 @@ export default function Mountains() {
         mesh.computeBoundingSphere()
       }}
     >
-      <meshStandardMaterial color="#9b8461" roughness={0.95} metalness={0} flatShading />
+      <meshStandardMaterial color="#8a7a63" roughness={0.97} metalness={0} flatShading />
     </instancedMesh>
   )
 }

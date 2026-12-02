@@ -1,7 +1,7 @@
 // A small parchment-styled overlay: the title, the legend for the three colony
 // groups, and a hint for the controls.
 import React from 'react'
-import { GROUPS } from './mapData'
+import { GROUPS } from './groups'
 
 const panel: React.CSSProperties = {
   position: 'absolute',

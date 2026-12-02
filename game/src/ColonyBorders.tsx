@@ -1,50 +1,207 @@
-// Colony outlines: a thin ink ribbon draped on the terrain along each polygon edge.
+// Ink lines on the map: every colony outline exactly once, plus the coastline.
+//
+// Both are flat ribbons draped on the terrain. A ribbon's height is the highest terrain
+// sample across its width plus a small lift, so it never z-fights and survives the cliff
+// slope at the shore. Ribbons are opaque, so overlapping ends can never darken.
 import * as THREE from 'three'
 import { useMemo } from 'react'
-import { COLONIES } from './mapData'
-import { heightAt, toWorld } from './terrain'
+import { COLONY_SHAPES, getMapField, heightAtXZ, toWorld, toSheet, inlandAt, offshoreAt, type Pt } from './terrain'
 
-const HALF_WIDTH = 0.25 // ribbon is ~0.5 world units wide
-const LIFT = 0.2
-const STEP = 0.006 // normalised sample spacing along an edge
+const INK = '#2b1d12'
+const BORDER_W = 0.9
+const COAST_W = 1.1
+const LIFT = 0.75
+const STEP = 1.0 // world units between border samples
+/** Border segments closer than this to the coast are left to the (thicker) coastline. */
+const COAST_SNAP = 1.2
+/** Two colonies' segments closer than this are treated as the same shared edge. */
+const SHARE_DIST = 0.8
 
-export default function ColonyBorders() {
-  const geometry = useMemo(() => {
-    const pos: number[] = []
-    const idx: number[] = []
-    for (const shape of Object.values(COLONIES)) {
-      const pts = shape.points
-      for (let e = 0; e < pts.length; e++) {
-        const [ax, ay] = pts[e]
-        const [bx, by] = pts[(e + 1) % pts.length]
-        const len = Math.hypot(bx - ax, by - ay)
-        const steps = Math.max(1, Math.ceil(len / STEP))
-        // World-space perpendicular for the ribbon width (same for the whole edge).
-        const [wax, waz] = toWorld(ax, ay)
-        const [wbx, wbz] = toWorld(bx, by)
-        const dl = Math.hypot(wbx - wax, wbz - waz) || 1
-        const nx = (-(wbz - waz) / dl) * HALF_WIDTH
-        const nz = ((wbx - wax) / dl) * HALF_WIDTH
-        for (let s = 0; s <= steps; s++) {
-          const f = s / steps
-          const u = ax + (bx - ax) * f, v = ay + (by - ay) * f
-          const [wx, wz] = toWorld(u, v)
-          const y = heightAt(u, v) + LIFT
-          const base = pos.length / 3
-          pos.push(wx - nx, y, wz - nz, wx + nx, y, wz + nz)
-          if (s > 0) idx.push(base - 2, base - 1, base, base - 1, base + 1, base)
-        }
+/** Build ribbon triangles for polylines; `lines` are world-space [x,z] runs. */
+function ribbon(lines: Pt[][], width: number, out: { pos: number[]; idx: number[] }) {
+  const half = width / 2
+  for (const line of lines) {
+    const n = line.length
+    if (n < 2) continue
+    const base = out.pos.length / 3
+    for (let i = 0; i < n; i++) {
+      // Tangent from the neighbours; normal is its perpendicular. The miter is
+      // approximated by averaging the two segment directions (clamped so sharp
+      // corners do not spike).
+      const p = line[Math.max(0, i - 1)], q = line[Math.min(n - 1, i + 1)]
+      let tx = q[0] - p[0], tz = q[1] - p[1]
+      const tl = Math.hypot(tx, tz) || 1
+      tx /= tl; tz /= tl
+      const nx = -tz, nz = tx
+      const [x, z] = line[i]
+      // Flat across its width, following the centre line only. Sampling the
+      // edges too made the ribbon drape down the coastal cliff and smear into
+      // a thick blob instead of reading as a drawn line.
+      const y = heightAtXZ(x, z) + LIFT
+      out.pos.push(x - nx * half, y, z - nz * half, x + nx * half, y, z + nz * half)
+      if (i > 0) {
+        const a = base + (i - 1) * 2
+        out.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
       }
     }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    g.setIndex(idx)
-    return g
+  }
+}
+
+/** Extract the land/water boundary of the mask as polylines (world space). */
+function coastlines(): Pt[][] {
+  const f = getMapField()
+  const { W, H, land } = f
+  const CW = W + 1 // lattice of pixel corners
+  // Boundary edges lie between two 4-neighbour pixels that differ.
+  // Each edge joins two corner lattice points.
+  const adj = new Map<number, number[]>() // corner -> list of edge ids
+  const edges: [number, number][] = []
+  const add = (a: number, b: number) => {
+    const id = edges.length
+    edges.push([a, b])
+    if (!adj.has(a)) adj.set(a, [])
+    if (!adj.has(b)) adj.set(b, [])
+    adj.get(a)!.push(id); adj.get(b)!.push(id)
+  }
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const l = land[y * W + x]
+      if (x < W - 1 && land[y * W + x + 1] !== l) add(y * CW + x + 1, (y + 1) * CW + x + 1) // vertical edge
+      if (y < H - 1 && land[(y + 1) * W + x] !== l) add((y + 1) * CW + x, (y + 1) * CW + x + 1) // horizontal edge
+    }
+  }
+  const used = new Uint8Array(edges.length)
+  const walk = (start: number, from: number): number[] => {
+    const chain: number[] = []
+    let cur = start
+    for (;;) {
+      const next = (adj.get(cur) || []).find((e) => !used[e])
+      if (next === undefined) break
+      used[next] = 1
+      const [a, b] = edges[next]
+      cur = a === cur ? b : a
+      chain.push(cur)
+    }
+    void from
+    return chain
+  }
+  const lines: Pt[][] = []
+  for (let e = 0; e < edges.length; e++) {
+    if (used[e]) continue
+    used[e] = 1
+    const [a, b] = edges[e]
+    const fwd = walk(b, a)
+    const back = walk(a, b).reverse()
+    const corners = [...back, a, b, ...fwd]
+    if (corners.length < 24) continue // ignore specks
+    // Corners -> world, then smooth the pixel staircase. The mask is 1024 px wide, so a
+    // raw edge is a 0.5-unit staircase; eight 3-tap passes bring it under a pixel.
+    let pts: Pt[] = corners.map((k) => toWorld((k % CW) / W, Math.floor(k / CW) / H))
+    for (let pass = 0; pass < 8; pass++) {
+      const s: Pt[] = pts.map((p, i) => {
+        if (i === 0 || i === pts.length - 1) return p
+        return [(pts[i - 1][0] + p[0] * 2 + pts[i + 1][0]) / 4, (pts[i - 1][1] + p[1] * 2 + pts[i + 1][1]) / 4] as Pt
+      })
+      pts = s
+    }
+    lines.push(pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1))
+    // One more gentle pass after thinning, to keep the ribbon smooth.
+  }
+  return lines
+}
+
+/** Colony outlines as world-space runs, with shared edges and coast-hugging parts removed. */
+function colonyRuns(): Pt[][] {
+  // Spatial hash of already-drawn segment midpoints, remembering which colony drew them.
+  const cell = SHARE_DIST
+  const grid = new Map<string, number[]>() // key -> [colony, x, z, colony, x, z ...]
+  const key = (cx: number, cz: number) => cx + ',' + cz
+  const runs: Pt[][] = []
+
+  COLONY_SHAPES.forEach((shape, ci) => {
+    for (const ring of shape.rings) {
+      // Densify the ring into ~STEP-long samples, in world space.
+      const pts: Pt[] = []
+      for (let e = 0; e < ring.length - 1; e++) {
+        const [ax, az] = toWorld(ring[e][0], ring[e][1])
+        const [bx, bz] = toWorld(ring[e + 1][0], ring[e + 1][1])
+        const len = Math.hypot(bx - ax, bz - az)
+        const steps = Math.max(1, Math.ceil(len / STEP))
+        for (let s = 0; s < steps; s++) pts.push([ax + ((bx - ax) * s) / steps, az + ((bz - az) * s) / steps])
+      }
+      if (pts.length < 3) continue
+      const m = pts.length
+      // Decide per segment whether to keep it.
+      const keep: boolean[] = []
+      const mids: Pt[] = []
+      for (let i = 0; i < m; i++) {
+        const a = pts[i], b = pts[(i + 1) % m]
+        const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2
+        mids.push([mx, mz])
+        let ok = true
+        // 1. On the coast: the coastline ribbon already draws it.
+        const [u, v] = toSheet(mx, mz)
+        // inland is 0 on water and offshore is 0 on land, so their sum is the distance to the shore.
+        if (inlandAt(u, v) + offshoreAt(u, v) < COAST_SNAP) ok = false
+        // 2. Shared with a colony drawn earlier (same edge traced twice).
+        if (ok) {
+          const cx = Math.floor(mx / cell), cz = Math.floor(mz / cell)
+          search: for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+            const arr = grid.get(key(cx + dx, cz + dz))
+            if (!arr) continue
+            for (let k = 0; k < arr.length; k += 3) {
+              if (arr[k] !== ci && Math.hypot(arr[k + 1] - mx, arr[k + 2] - mz) < SHARE_DIST) { ok = false; break search }
+            }
+          }
+        }
+        keep.push(ok)
+      }
+      // Register this ring's kept segments (after the check, so a colony never culls itself).
+      for (let i = 0; i < m; i++) {
+        if (!keep[i]) continue
+        const k = key(Math.floor(mids[i][0] / cell), Math.floor(mids[i][1] / cell))
+        if (!grid.has(k)) grid.set(k, [])
+        grid.get(k)!.push(ci, mids[i][0], mids[i][1])
+      }
+      // Join consecutive kept segments into runs (starting just after a gap).
+      let start = keep.findIndex((k) => !k)
+      if (start < 0) { start = 0 }
+      let run: Pt[] = []
+      for (let s = 0; s < m; s++) {
+        const i = (start + s) % m
+        if (keep[i]) {
+          if (run.length === 0) run.push(pts[i])
+          run.push(pts[(i + 1) % m])
+        } else if (run.length) { runs.push(run); run = [] }
+      }
+      if (run.length) runs.push(run)
+    }
+  })
+  return runs
+}
+
+export default function ColonyBorders() {
+  const { borderGeo, coastGeo } = useMemo(() => {
+    const mk = (lines: Pt[][], w: number) => {
+      const out = { pos: [] as number[], idx: [] as number[] }
+      ribbon(lines, w, out)
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3))
+      g.setIndex(out.idx)
+      return g
+    }
+    const runs = colonyRuns()
+    return { borderGeo: mk(runs, BORDER_W), coastGeo: mk(coastlines(), COAST_W) }
   }, [])
 
   return (
-    <mesh geometry={geometry} renderOrder={2}>
-      <meshBasicMaterial color="#3d2a17" side={THREE.DoubleSide} transparent opacity={0.85} />
-    </mesh>
+    <group>
+      <mesh geometry={borderGeo} renderOrder={2} frustumCulled={false}>
+        <meshBasicMaterial color={INK} side={THREE.DoubleSide} toneMapped={false} />
+      </mesh>
+      <mesh geometry={coastGeo} renderOrder={3} frustumCulled={false}>
+        <meshBasicMaterial color="#1f140b" side={THREE.DoubleSide} toneMapped={false} />
+      </mesh>
+    </group>
   )
 }

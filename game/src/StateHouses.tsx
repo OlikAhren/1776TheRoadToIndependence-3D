@@ -2,8 +2,8 @@
 // Hall, where the Committee of Five sits) is grander, with a gold bell tower.
 import * as THREE from 'three'
 import { useMemo } from 'react'
-import { COLONIES } from './mapData'
-import { heightAt, toWorld } from './terrain'
+import { heightAtXZ } from './terrain'
+import { getLayout } from './labelLayout'
 
 const WALL = new THREE.MeshStandardMaterial({ color: '#efe4c8', roughness: 0.85 })
 const ROOF = new THREE.MeshStandardMaterial({ color: '#3a2a22', roughness: 0.8 })
@@ -57,14 +57,14 @@ function StateHouse({ position, grand }: { position: [number, number, number]; g
 }
 
 export default function StateHouses() {
-  const houses = useMemo(() => Object.entries(COLONIES).map(([name, shape]) => {
-    const [u, v] = shape.capital
-    const [wx, wz] = toWorld(u, v)
-    return { name, pos: [wx, heightAt(u, v) - 0.05, wz] as [number, number, number] }
-  }), [])
+  // The layout already keeps each house clear of its colony's title (see labelLayout.ts).
+  // The aspect callback is only consulted on the first call; MapLabels normally primes it.
+  const houses = useMemo(() => getLayout(() => 6).houses.map((h) => ({
+    name: h.name, grand: h.grand, pos: [h.x, heightAtXZ(h.x, h.z) - 0.05, h.z] as [number, number, number],
+  })), [])
   return (
     <group>
-      {houses.map((h) => <StateHouse key={h.name} position={h.pos} grand={h.name === 'Pennsylvania'} />)}
+      {houses.map((h) => <StateHouse key={h.name} position={h.pos} grand={h.grand} />)}
     </group>
   )
 }

@@ -1,104 +1,130 @@
-// Terrain generation for the colonial map.
+// Terrain model for the colonial map, driven by the land mask (public/landmask.png).
 //
-// The land is a heightmap grid. Height comes from three sources:
-//   1. a continental falloff, so the coast is low and the interior rises;
-//   2. the Appalachian ridge, a curve running roughly parallel to the coast;
-//   3. fractal noise for natural variation.
-// The coastline itself is cut from the traced colony polygons, so the land
-// silhouette matches the historical map rather than being a rectangle.
-import { COLONIES } from './mapData'
+// SHEET SPACE: u = 0..1 west->east, v = 0..1 north->south, covering the whole mask.
+// WORLD SPACE: x = (u - 0.5) * MAP_W, z = (v - 0.5) * MAP_D (north is -z).
+//
+// The mask is loaded asynchronously (loadMapField); everything else reads the
+// finished field through getMapField() after GameScene has waited for it.
+import * as THREE from 'three'
+import { COLONIES, LAKES, RIDGE, MAP_W, MAP_D } from './mapGeometry'
 
-// The visible sheet in normalised source-map space. It extends well beyond the
-// colonies (u 0.508..0.712, v 0.05..0.80) so there is land to the north and west,
-// and the Atlantic to the east. MAP_W / MAP_D keep the world scale ~261 units per
-// normalised unit on both axes: 0.70 * 261.4 = 183 and 1.15 * 260.9 = 300.
-export const MAP_U0 = -0.05
-export const MAP_U1 = 0.95
-export const MAP_V0 = -0.45
-export const MAP_V1 = 1.0
-export const MAP_W = 261
-export const MAP_D = 378
-export const GRID = 384 // vertices per side -> ~294k triangles, smooth at any zoom
+export { MAP_W, MAP_D }
 
-// The height-field GRID reaches further than the mapping reference above. The
-// camera can see the far north-west corner of the frame, so the mesh has to
-// continue well past the colonies in every direction; otherwise the edge of the
-// sheet cuts a diagonal line across the sky.
-export const GRID_U0 = -0.30
-export const GRID_U1 = 0.95
-export const GRID_V0 = -0.75
-export const GRID_V1 = 1.05
+// --- Height profile (world units) ------------------------------------------
+export const SHORE_H = 3.2 // land height right at the shore (the cliff lip)
+export const INLAND_H = 3.8 // height ~SHORE_EASE units inland
+export const SHORE_EASE = 25 // world units over which SHORE_H eases to INLAND_H
+export const SEA_FLOOR = -2.4
+export const WATER_Y = -0.6 // the Ocean plane; below the lip so the cliff reads
+export const SPINE_H = 1.8 // extra height under the Appalachian RIDGE
+export const SPINE_SIGMA = 12 // gaussian half-width of the spine, world units
+export const BEACH_W = 3.2 // sandy band width, world units
 
-/** Sea floor height, and the water surface the Ocean plane sits at (see Ocean.tsx). */
-export const SEA_FLOOR = -1.2
-export const WATER_Y = -0.4
-/** Lowest land height; keeps all land above the water and above the backdrop paper. */
-export const LAND_MIN = 0.6
+// Terrain mesh resolution: cells of ~1.25 world units (MAP_W/GX), square-ish.
+export const GX = 440
+export const GZ = 320
+// The mesh grid reaches a little past the sheet: the camera's frame can look
+// beyond the sheet's edge, and bare water there would show as a hard seam.
+export const GRID_U0 = -0.26, GRID_U1 = 1.26, GRID_V0 = -0.34, GRID_V1 = 1.22
+export const gridU = (i: number) => GRID_U0 + (i / GX) * (GRID_U1 - GRID_U0)
+export const gridV = (j: number) => GRID_V0 + (j / GZ) * (GRID_V1 - GRID_V0)
 
-export interface HeightField {
-  size: number
-  heights: Float32Array
-  /** distance from the coast in normalised map units, for colour blending */
-  land: Float32Array
-}
+export const toWorld = (u: number, v: number): [number, number] => [(u - 0.5) * MAP_W, (v - 0.5) * MAP_D]
+export const toSheet = (x: number, z: number): [number, number] => [x / MAP_W + 0.5, z / MAP_D + 0.5]
 
-// The Appalachian ridge, traced through the map in normalised space.
-export const RIDGE: [number, number][] = [
-  [0.455, 0.180], [0.435, 0.250], [0.420, 0.320], [0.408, 0.390],
-  [0.398, 0.460], [0.390, 0.530], [0.378, 0.600], [0.362, 0.665], [0.345, 0.725],
-]
-
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t
-
-/** Distance from a point to a polyline, in normalised space. */
-export function distanceToPolyline(px: number, pz: number, line: [number, number][]): number {
-  let best = Infinity
-  for (let i = 0; i < line.length - 1; i++) {
-    const [ax, az] = line[i]
-    const [bx, bz] = line[i + 1]
-    const dx = bx - ax
-    const dz = bz - az
-    const len2 = dx * dx + dz * dz
-    let t = len2 > 0 ? ((px - ax) * dx + (pz - az) * dz) / len2 : 0
-    t = Math.max(0, Math.min(1, t))
-    const cx = ax + t * dx
-    const cz = az + t * dz
-    const d = Math.hypot(px - cx, pz - cz)
-    if (d < best) best = d
+export function mulberry32(seed: number) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
-  return best
 }
 
-/** Even-odd point-in-polygon test. */
-export function pointInPolygon(px: number, pz: number, points: [number, number][]): boolean {
+export type Pt = [number, number]
+
+/** Even-odd point-in-ring test. */
+export function pointInRing(px: number, pz: number, ring: Pt[]): boolean {
   let inside = false
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const [xi, zi] = points[i]
-    const [xj, zj] = points[j]
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i]
+    const [xj, zj] = ring[j]
     if ((zi > pz) !== (zj > pz) && px < ((xj - xi) * (pz - zi)) / (zj - zi) + xi) inside = !inside
   }
   return inside
 }
 
-/** Which colony (if any) contains a point. */
-export function colonyAt(px: number, pz: number): string | null {
-  for (const [name, shape] of Object.entries(COLONIES)) {
-    if (pointInPolygon(px, pz, shape.points)) return name
+/** Distance from a point to a polyline. */
+export function distanceToPolyline(px: number, pz: number, line: Pt[]): number {
+  let best = Infinity
+  for (let i = 0; i < line.length - 1; i++) {
+    const [ax, az] = line[i]
+    const [bx, bz] = line[i + 1]
+    const dx = bx - ax, dz = bz - az
+    const len2 = dx * dx + dz * dz
+    let t = len2 > 0 ? ((px - ax) * dx + (pz - az) * dz) / len2 : 0
+    t = Math.max(0, Math.min(1, t))
+    const d = Math.hypot(px - (ax + t * dx), pz - (az + t * dz))
+    if (d < best) best = d
   }
-  return null
+  return best
 }
 
-// Simple value noise with smooth interpolation, seeded so the map is identical
-// on every machine and every reload.
+/**
+ * Chamfer (3-4) distance transform. `inside` is 1 for cells in the shape. The
+ * result is, for every inside cell, the distance in CELLS to the nearest
+ * outside cell (0 for outside cells). Cells beyond the grid are NOT counted as
+ * outside, so callers pad the grid if the shape must not touch the edge.
+ *
+ * Two raster sweeps propagate distances using the weights 3 (orthogonal) and
+ * 4 (diagonal) - integer approximations of 1 and sqrt(2) scaled by 3 - so the
+ * error against true Euclidean distance stays under ~8%. We divide by 3 at the end.
+ */
+export function distanceTransform(inside: Uint8Array, w: number, h: number): Float32Array {
+  const INF = 1e9
+  const d = new Float32Array(w * h)
+  for (let i = 0; i < d.length; i++) d[i] = inside[i] ? INF : 0
+  // Forward sweep: look at the already-visited W, NW, N and NE neighbours.
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      let v = d[i]
+      if (v === 0) continue
+      if (x > 0) v = Math.min(v, d[i - 1] + 3)
+      if (y > 0) {
+        v = Math.min(v, d[i - w] + 3)
+        if (x > 0) v = Math.min(v, d[i - w - 1] + 4)
+        if (x < w - 1) v = Math.min(v, d[i - w + 1] + 4)
+      }
+      d[i] = v
+    }
+  }
+  // Backward sweep: the mirror image (E, SE, S, SW).
+  for (let y = h - 1; y >= 0; y--) {
+    for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x
+      let v = d[i]
+      if (v === 0) continue
+      if (x < w - 1) v = Math.min(v, d[i + 1] + 3)
+      if (y < h - 1) {
+        v = Math.min(v, d[i + w] + 3)
+        if (x < w - 1) v = Math.min(v, d[i + w + 1] + 4)
+        if (x > 0) v = Math.min(v, d[i + w - 1] + 4)
+      }
+      d[i] = v
+    }
+  }
+  for (let i = 0; i < d.length; i++) d[i] = d[i] >= INF ? 1e4 : d[i] / 3
+  return d
+}
+
+// --- Noise (seeded, identical on every load) --------------------------------
 function makeNoise(seed: number) {
   const perm = new Uint8Array(512)
-  let s = seed
-  const rand = () => {
-    s = (s * 1664525 + 1013904223) >>> 0
-    return s / 4294967296
-  }
+  const rand = mulberry32(seed)
   for (let i = 0; i < 256; i++) perm[i] = Math.floor(rand() * 256)
   for (let i = 0; i < 256; i++) perm[i + 256] = perm[i]
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t
   const fade = (t: number) => t * t * (3 - 2 * t)
   const grad = (hash: number, x: number, y: number) => {
     const h = hash & 3
@@ -107,236 +133,259 @@ function makeNoise(seed: number) {
     return ((h & 1) ? -u : u) + ((h & 2) ? -v : v)
   }
   const noise2 = (x: number, y: number) => {
-    const xi = Math.floor(x) & 255
-    const yi = Math.floor(y) & 255
-    const xf = x - Math.floor(x)
-    const yf = y - Math.floor(y)
-    const u = fade(xf)
-    const v = fade(yf)
-    const aa = perm[perm[xi] + yi]
-    const ab = perm[perm[xi] + yi + 1]
-    const ba = perm[perm[xi + 1] + yi]
-    const bb = perm[perm[xi + 1] + yi + 1]
-    const x1 = lerp(grad(aa, xf, yf), grad(ba, xf - 1, yf), u)
-    const x2 = lerp(grad(ab, xf, yf - 1), grad(bb, xf - 1, yf - 1), u)
-    return lerp(x1, x2, v) * 0.5
+    const xi = Math.floor(x) & 255, yi = Math.floor(y) & 255
+    const xf = x - Math.floor(x), yf = y - Math.floor(y)
+    const u = fade(xf), v = fade(yf)
+    const aa = perm[perm[xi] + yi], ab = perm[perm[xi] + yi + 1]
+    const ba = perm[perm[xi + 1] + yi], bb = perm[perm[xi + 1] + yi + 1]
+    return lerp(lerp(grad(aa, xf, yf), grad(ba, xf - 1, yf), u), lerp(grad(ab, xf, yf - 1), grad(bb, xf - 1, yf - 1), u), v) * 0.5
   }
-  const fbm = (x: number, y: number, octaves: number) => {
-    let value = 0
-    let amp = 1
-    let freq = 1
-    let norm = 0
+  return (x: number, y: number, octaves: number) => {
+    let value = 0, amp = 1, freq = 1, norm = 0
     for (let i = 0; i < octaves; i++) {
       value += noise2(x * freq, y * freq) * amp
-      norm += amp
-      amp *= 0.5
-      freq *= 2.03
+      norm += amp; amp *= 0.5; freq *= 2.03
     }
     return value / norm
   }
-  return fbm
+}
+const fbm = makeNoise(20260704)
+
+// --- Colonies in world space ------------------------------------------------
+export interface ColonyShape {
+  name: string
+  group: 'newEngland' | 'middle' | 'southern'
+  rings: Pt[][] // sheet space
+  bbox: [number, number, number, number] // u0, v0, u1, v1
+}
+export const COLONY_SHAPES: ColonyShape[] = COLONIES.map((c) => {
+  let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity
+  for (const r of c.polygons) for (const [u, v] of r) { u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v) }
+  return { name: c.name, group: c.group, rings: c.polygons, bbox: [u0, v0, u1, v1] }
+})
+
+/** Index into COLONY_SHAPES of the colony containing a sheet point, or -1. */
+export function colonyIndexAt(u: number, v: number): number {
+  for (let k = 0; k < COLONY_SHAPES.length; k++) {
+    const s = COLONY_SHAPES[k]
+    if (u < s.bbox[0] || u > s.bbox[2] || v < s.bbox[1] || v > s.bbox[3]) continue
+    // Union of rings (a colony can be a mainland plus islands).
+    for (const r of s.rings) if (pointInRing(u, v, r)) return k
+  }
+  return -1
 }
 
-const noise = makeNoise(20260704)
+const RIDGE_WORLD: Pt[] = RIDGE.map(([u, v]) => toWorld(u, v))
+export const ridgeDistanceWorld = (x: number, z: number) => distanceToPolyline(x, z, RIDGE_WORLD)
 
-/**
- * The eastern edge of the land at a given latitude, in normalised map space.
- *
- * The land is one continuous mass: everything west of the coastline is mainland,
- * and the coastline is derived from the easternmost point of the colony shapes at
- * that latitude. That keeps the silhouette honest to the reference map instead
- * of leaving the colonies as separate islands.
- */
-const EAST_EDGE_SAMPLES = 1200
-const eastEdgeCache = new Float32Array(EAST_EDGE_SAMPLES)
-/** How fast the coast drifts east going north (Maine / Nova Scotia) and west going south. */
-const NORTH_DRIFT = 0.35
-const SOUTH_DRIFT = 0.45
-{
-  const vAt = (s: number) => GRID_V0 + (s / (EAST_EDGE_SAMPLES - 1)) * (GRID_V1 - GRID_V0)
-  for (let s = 0; s < EAST_EDGE_SAMPLES; s++) {
-    const v = vAt(s)
-    let edge = 0
-    for (const shape of Object.values(COLONIES)) {
-      // Walk the polygon edges and keep the furthest east crossing at this latitude.
-      const pts = shape.points
-      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        const [xi, zi] = pts[i]
-        const [xj, zj] = pts[j]
-        if ((zi > v) === (zj > v)) continue
-        const u = xi + ((v - zi) / (zj - zi)) * (xj - xi)
-        if (u > edge) edge = u
-      }
+// --- The map field ----------------------------------------------------------
+export interface MapField {
+  W: number
+  H: number
+  /** 1 = land after compositing (mask + colonies - lakes - stray ocean), per mask pixel */
+  land: Uint8Array
+  /** world-unit distance from a land pixel to the nearest water (0 on water) */
+  inland: Float32Array
+  /** world-unit distance from a water pixel to the nearest land (0 on land) */
+  offshore: Float32Array
+  /** sharp mask texture and a blurred copy (soft shore gradient for the Ocean shader) */
+  texture: THREE.Texture
+  blurTexture: THREE.Texture
+  /** terrain heights on the (GX+1) x (GZ+1) vertex grid */
+  heights: Float32Array
+}
+
+let field: MapField | null = null
+let loading: Promise<MapField> | null = null
+
+export function getMapField(): MapField {
+  if (!field) throw new Error('map field not loaded yet')
+  return field
+}
+
+/** Load public/landmask.png (via BASE_URL: the site lives under a Pages sub-path) and build the field. */
+export function loadMapField(): Promise<MapField> {
+  if (!loading) {
+    loading = new Promise<MapField>((resolve, reject) => {
+      new THREE.TextureLoader().load(
+        import.meta.env.BASE_URL + 'landmask.png',
+        (tex) => {
+          try {
+            field = buildField(tex.image as HTMLImageElement)
+            tex.dispose()
+            resolve(field)
+          } catch (e) { reject(e) }
+        },
+        undefined,
+        (e) => reject(e),
+      )
+    })
+  }
+  return loading
+}
+
+function ringPath(ctx: CanvasRenderingContext2D, ring: Pt[], W: number, H: number) {
+  ring.forEach(([u, v], i) => (i ? ctx.lineTo(u * W, v * H) : ctx.moveTo(u * W, v * H)))
+  ctx.closePath()
+}
+
+function buildField(img: HTMLImageElement): MapField {
+  const W = img.width, H = img.height
+  const mk = () => {
+    const c = document.createElement('canvas')
+    c.width = W; c.height = H
+    return c
+  }
+
+  // 1. Mask minus the lakes (the lake polygons are re-carved so shorelines match LAKES exactly).
+  const comp = mk()
+  const ctx = comp.getContext('2d', { willReadFrequently: true })!
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H)
+  ctx.drawImage(img, 0, 0)
+  ctx.fillStyle = '#000'
+  for (const l of LAKES) { ctx.beginPath(); ringPath(ctx, l.points, W, H); ctx.fill() }
+  const px = ctx.getImageData(0, 0, W, H).data
+  const land = new Uint8Array(W * H)
+  for (let i = 0; i < land.length; i++) land[i] = px[i * 4] > 127 ? 1 : 0
+
+  // 2. Keep only the largest connected land mass. The source mask carries a separate
+  //    strip of white along its east edge (beyond the Atlantic) that is not part of
+  //    the continent, and it would otherwise turn the Atlantic into a lake.
+  const label = new Int32Array(W * H)
+  const stack = new Int32Array(W * H)
+  const sizes: number[] = [0]
+  for (let s = 0; s < land.length; s++) {
+    if (!land[s] || label[s]) continue
+    const id = sizes.length
+    let sp = 0, size = 0
+    stack[sp++] = s; label[s] = id
+    while (sp) {
+      const i = stack[--sp]
+      size++
+      const x = i % W, y = (i / W) | 0
+      if (x > 0 && land[i - 1] && !label[i - 1]) { label[i - 1] = id; stack[sp++] = i - 1 }
+      if (x < W - 1 && land[i + 1] && !label[i + 1]) { label[i + 1] = id; stack[sp++] = i + 1 }
+      if (y > 0 && land[i - W] && !label[i - W]) { label[i - W] = id; stack[sp++] = i - W }
+      if (y < H - 1 && land[i + W] && !label[i + W]) { label[i + W] = id; stack[sp++] = i + W }
     }
-    eastEdgeCache[s] = edge
+    sizes.push(size)
   }
-  // Extend the coast beyond the colonies so the land never ends in a cut edge:
-  // north of the first colony row it keeps going (drifting a little east), south of
-  // the last it carries on south-west. Gaps inside the span are forward-filled.
-  let s0 = 0
-  while (s0 < EAST_EDGE_SAMPLES && eastEdgeCache[s0] <= 0) s0++
-  let s1 = EAST_EDGE_SAMPLES - 1
-  while (s1 > 0 && eastEdgeCache[s1] <= 0) s1--
-  for (let s = s0 + 1; s <= s1; s++) if (eastEdgeCache[s] <= 0) eastEdgeCache[s] = eastEdgeCache[s - 1]
-  for (let s = 0; s < s0; s++) eastEdgeCache[s] = eastEdgeCache[s0] + (vAt(s0) - vAt(s)) * NORTH_DRIFT
-  for (let s = s1 + 1; s < EAST_EDGE_SAMPLES; s++) eastEdgeCache[s] = eastEdgeCache[s1] - (vAt(s) - vAt(s1)) * SOUTH_DRIFT
-  // Smooth the coastline. Raw polygon crossings can produce one-sample spikes
-  // (a narrow sliver of land poking into the sea, e.g. off the Chesapeake), so
-  // blur the cache along the coast before it is used.
-  const smoothed = new Float32Array(EAST_EDGE_SAMPLES)
-  const W = 9
-  for (let s = 0; s < EAST_EDGE_SAMPLES; s++) {
-    let sum = 0
-    let n = 0
-    for (let k = -W; k <= W; k++) {
-      const q = s + k
-      if (q < 0 || q >= EAST_EDGE_SAMPLES) continue
-      sum += eastEdgeCache[q]
-      n++
-    }
-    smoothed[s] = sum / n
-  }
-  eastEdgeCache.set(smoothed)
+  let largest = 1
+  for (let k = 1; k < sizes.length; k++) if (sizes[k] > sizes[largest]) largest = k
+  for (let i = 0; i < land.length; i++) if (land[i] && label[i] !== largest) land[i] = 0
 
-  // The coastline north and south of the colonies is generated, so give it a
-  // natural wobble instead of a ruler-straight line. The wobble fades in away
-  // from the colonies so nothing shifts where the real coastline starts.
-  for (let s = 0; s < EAST_EDGE_SAMPLES; s++) {
-    const v = vAt(s)
-    const fade = v < 0.05
-      ? Math.min(1, Math.max(0, (0.05 - v) / 0.12))
-      : v > 0.80
-        ? Math.min(1, Math.max(0, (v - 0.80) / 0.12))
-        : 0
-    if (fade <= 0) continue
-    const jitter = Math.sin(v * 41.3) * 0.011 + Math.sin(v * 97.7 + 1.3) * 0.006 + Math.sin(v * 17.1) * 0.009
-    eastEdgeCache[s] += jitter * fade
+  // 3. The colonies are land by definition (the mask misses parts of the New England
+  //    coast), so rasterise them on top. Lakes inside a colony are carved out again.
+  const cc = mk()
+  const cctx = cc.getContext('2d', { willReadFrequently: true })!
+  cctx.fillStyle = '#000'; cctx.fillRect(0, 0, W, H)
+  cctx.fillStyle = '#fff'
+  for (const s of COLONY_SHAPES) for (const r of s.rings) { cctx.beginPath(); ringPath(cctx, r, W, H); cctx.fill() }
+  cctx.fillStyle = '#000'
+  for (const l of LAKES) { cctx.beginPath(); ringPath(cctx, l.points, W, H); cctx.fill() }
+  const colPx = cctx.getImageData(0, 0, W, H).data
+  for (let i = 0; i < land.length; i++) if (colPx[i * 4] > 127) land[i] = 1
+
+  // 4. Distance fields, converted from pixels to world units (MAP_W / W per pixel).
+  const unit = MAP_W / W
+  const inland = distanceTransform(land, W, H)
+  const water = new Uint8Array(W * H)
+  for (let i = 0; i < water.length; i++) water[i] = land[i] ? 0 : 1
+  const offshore = distanceTransform(water, W, H)
+  for (let i = 0; i < inland.length; i++) { inland[i] *= unit; offshore[i] *= unit }
+
+  // 5. Textures (flipY = false so the top image row, north, is v = 0).
+  const out = mk()
+  const octx = out.getContext('2d')!
+  const id = octx.createImageData(W, H)
+  for (let i = 0; i < land.length; i++) {
+    const v = land[i] ? 255 : 0
+    id.data[i * 4] = v; id.data[i * 4 + 1] = v; id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255
   }
+  octx.putImageData(id, 0, 0)
+  const blur = mk()
+  const bctx = blur.getContext('2d')!
+  bctx.filter = 'blur(9px)'
+  bctx.drawImage(out, 0, 0)
+  const mkTex = (c: HTMLCanvasElement, mipmaps = false) => {
+    const t = new THREE.CanvasTexture(c)
+    t.flipY = false
+    // Mipmaps matter: the ocean samples this mask at a grazing angle in the far
+    // north-west, and without them the minified lookup aliases into hard
+    // diagonal bands across the water.
+    t.generateMipmaps = mipmaps
+    t.minFilter = mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter
+    t.magFilter = THREE.LinearFilter
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping
+    t.anisotropy = 8
+    return t
+  }
+
+  const f: MapField = { W, H, land, inland, offshore, texture: mkTex(out), blurTexture: mkTex(blur, true), heights: new Float32Array(0) }
+  f.heights = computeHeights(f)
+  return f
 }
 
-/** The coastline u at a given latitude, interpolated between samples. */
-export function eastEdgeAt(v: number): number {
-  const t = Math.max(0, Math.min(1, (v - GRID_V0) / (GRID_V1 - GRID_V0)))
-  const x = t * (EAST_EDGE_SAMPLES - 1)
-  const i = Math.floor(x)
-  const j = Math.min(EAST_EDGE_SAMPLES - 1, i + 1)
-  const f = x - i
-  return eastEdgeCache[i] * (1 - f) + eastEdgeCache[j] * f
+/** Bilinear sample of a per-pixel array at a sheet coordinate. */
+function sampleBilinear(a: ArrayLike<number>, W: number, H: number, u: number, v: number): number {
+  const fx = Math.min(W - 1.001, Math.max(0, u * W - 0.5))
+  const fy = Math.min(H - 1.001, Math.max(0, v * H - 0.5))
+  const x = Math.floor(fx), y = Math.floor(fy)
+  const tx = fx - x, ty = fy - y
+  const i = y * W + x
+  return (a[i] * (1 - tx) + a[i + 1] * tx) * (1 - ty) + (a[i + W] * (1 - tx) + a[i + W + 1] * tx) * ty
 }
 
-let cachedField: HeightField | null = null
+const smooth01 = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c) }
 
-/** Build (once) the height field. Heights are in world units. Read-only for callers. */
-export function buildHeightField(): HeightField {
-  if (!cachedField) cachedField = computeHeightField()
-  return cachedField
-}
-
-/**
- * The grid spans the whole EXTENDED sheet: vertex (i, j) is at normalised
- * u = GRID_U0 + i/GRID * (GRID_U1 - GRID_U0), v likewise. Terrain.tsx uses the
- * same mapping. toWorld() is a separate affine map and extrapolates past
- * MAP_U0/MAP_V0, so the mesh can run beyond the reference window.
- */
-export const gridU = (i: number) => GRID_U0 + (i / GRID) * (GRID_U1 - GRID_U0)
-export const gridV = (j: number) => GRID_V0 + (j / GRID) * (GRID_V1 - GRID_V0)
-
-function computeHeightField(): HeightField {
-  const n = GRID + 1
-  const heights = new Float32Array(n * n)
-  const land = new Float32Array(n * n)
-
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      const u = gridU(i)
-      const v = gridV(j)
-      const idx = j * n + i
-
-      // Land is everything west of the coastline, which continues north and south
-      // of the colonies (see eastEdgeAt). The sea is only the Atlantic to the east.
-      const edge = eastEdgeAt(v)
-      const onLand = u <= edge
-      land[idx] = onLand ? 1 : 0
-      if (!onLand) { heights[idx] = SEA_FLOOR; continue }
-
-      // 0 at the coast, 1 from 0.30 normalised units inland.
-      const ridgeDist = distanceToPolyline(u, v, RIDGE)
-      const inland = Math.min(1, Math.max(0, (edge - u) / 0.30))
-
-      // Base: a very low, flat plain, ~1.0 at the coast and ~0.8 inland. Only the
-      // mountain glyphs (Mountains.tsx) carry the drama now.
-      let h = 1.0 - inland * 0.2
-
-      // The Appalachian ridge: a gentle raised band along the traced line.
-      h += Math.exp(-Math.pow(ridgeDist / 0.055, 2)) * 4.0
-      // A second, lower ridge further inland (the Blue Ridge).
-      h += Math.exp(-Math.pow(Math.abs(ridgeDist - 0.085) / 0.035, 2)) * 1.6
-
-      // Gentle fractal detail, damped near the water so beaches stay clean.
-      h += noise(u * 9.5, v * 9.5, 4) * 1.2 * (0.35 + inland * 0.65)
-      h += noise(u * 24, v * 24, 3) * 0.5
-
-      heights[idx] = h < LAND_MIN ? LAND_MIN : h
+function computeHeights(f: MapField): Float32Array {
+  const nx = GX + 1, nz = GZ + 1
+  const heights = new Float32Array(nx * nz)
+  const landF = new Float32Array(f.land) // 0/1 as float for bilinear sampling
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const u = gridU(i), v = gridV(j)
+      const [x, z] = toWorld(u, v)
+      // A vertex is land when the bilinearly sampled mask is > 0.5.
+      if (sampleBilinear(landF, f.W, f.H, u, v) <= 0.5) { heights[j * nx + i] = SEA_FLOOR; continue }
+      const d = sampleBilinear(f.inland, f.W, f.H, u, v)
+      const t = smooth01(d / SHORE_EASE) // 0 at the shore, 1 once SHORE_EASE units inland
+      let h = SHORE_H + (INLAND_H - SHORE_H) * t
+      // Gentle plateau noise; damped at the shore so the lip stays near SHORE_H.
+      const damp = 0.25 + 0.75 * t
+      h += fbm(x * 0.018, z * 0.018, 3) * 0.9 * damp
+      h += fbm(x * 0.09 + 40, z * 0.09, 2) * 0.35 * damp
+      // The Appalachian spine: a gaussian band of SPINE_H along the RIDGE (world distance).
+      const dr = ridgeDistanceWorld(x, z) / SPINE_SIGMA
+      h += SPINE_H * Math.exp(-dr * dr) * (0.3 + 0.7 * t)
+      heights[j * nx + i] = Math.max(h, SHORE_H - 0.15)
     }
   }
-
-  // Smooth the height field a little so the mesh has no faceting, but keep
-  // the coastline crisp.
-  const smooth = new Float32Array(heights)
-  for (let j = 1; j < n - 1; j++) {
-    for (let i = 1; i < n - 1; i++) {
-      const idx = j * n + i
-      if (land[idx] === 0) continue
-      smooth[idx] = (
-        heights[idx] * 4 +
-        heights[idx - 1] + heights[idx + 1] +
-        heights[idx - n] + heights[idx + n] +
-        (heights[idx - n - 1] + heights[idx - n + 1] + heights[idx + n - 1] + heights[idx + n + 1]) * 0.5
-      ) / 10
-    }
-  }
-  for (let j = 1; j < n - 1; j++) {
-    for (let i = 1; i < n - 1; i++) {
-      const idx = j * n + i
-      if (land[idx] === 1) heights[idx] = smooth[idx]
-    }
-  }
-
-  return { size: n, heights, land }
+  return heights
 }
 
-/** World-space XZ for a normalised map coordinate. */
-export function toWorld(u: number, v: number): [number, number] {
-  const wu = (u - MAP_U0) / (MAP_U1 - MAP_U0)
-  const wv = (v - MAP_V0) / (MAP_V1 - MAP_V0)
-  return [(wu - 0.5) * MAP_W, (wv - 0.5) * MAP_D]
-}
-
-/** The normalised map coordinate of a world-space XZ (the inverse of toWorld). */
-export function toMap(x: number, z: number): [number, number] {
-  const wu = x / MAP_W + 0.5
-  const wv = z / MAP_D + 0.5
-  return [MAP_U0 + wu * (MAP_U1 - MAP_U0), MAP_V0 + wv * (MAP_V1 - MAP_V0)]
-}
-
-/** Bilinear terrain height at a normalised map coordinate (clamped to the sheet). */
+/** Bilinear terrain height at sheet (u, v). */
 export function heightAt(u: number, v: number): number {
-  const f = buildHeightField()
-  const n = f.size
-  const gx = Math.max(0, Math.min(GRID - 1e-4, ((u - GRID_U0) / (GRID_U1 - GRID_U0)) * GRID))
-  const gy = Math.max(0, Math.min(GRID - 1e-4, ((v - GRID_V0) / (GRID_V1 - GRID_V0)) * GRID))
-  const i = Math.floor(gx), j = Math.floor(gy)
-  const fx = gx - i, fy = gy - j
-  const a = f.heights[j * n + i], b = f.heights[j * n + i + 1]
-  const c = f.heights[(j + 1) * n + i], d = f.heights[(j + 1) * n + i + 1]
-  return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+  const f = getMapField()
+  const nx = GX + 1
+  const gx = Math.max(0, Math.min(GX - 1e-4, ((u - GRID_U0) / (GRID_U1 - GRID_U0)) * GX))
+  const gz = Math.max(0, Math.min(GZ - 1e-4, ((v - GRID_V0) / (GRID_V1 - GRID_V0)) * GZ))
+  const i = Math.floor(gx), j = Math.floor(gz)
+  const fx = gx - i, fz = gz - j
+  const h = f.heights
+  const a = h[j * nx + i], b = h[j * nx + i + 1], c = h[(j + 1) * nx + i], d = h[(j + 1) * nx + i + 1]
+  return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz
 }
+export const heightAtXZ = (x: number, z: number) => { const [u, v] = toSheet(x, z); return heightAt(u, v) }
 
-/** True when the nearest grid vertex is land (not the Atlantic). */
-export function isLandAt(u: number, v: number): boolean {
-  const f = buildHeightField()
-  const i = Math.round(((u - GRID_U0) / (GRID_U1 - GRID_U0)) * GRID)
-  const j = Math.round(((v - GRID_V0) / (GRID_V1 - GRID_V0)) * GRID)
-  if (i < 0 || j < 0 || i > GRID || j > GRID) return false
-  return f.land[j * f.size + i] > 0.5
+/** Nearest-pixel mask lookups at sheet coordinates. */
+function pixelIndex(f: MapField, u: number, v: number): number {
+  const x = Math.min(f.W - 1, Math.max(0, Math.floor(u * f.W)))
+  const y = Math.min(f.H - 1, Math.max(0, Math.floor(v * f.H)))
+  return y * f.W + x
 }
+export const isLandAt = (u: number, v: number) => getMapField().land[pixelIndex(getMapField(), u, v)] === 1
+/** World-unit distance inland from the shore (0 on water). */
+export const inlandAt = (u: number, v: number) => { const f = getMapField(); return f.inland[pixelIndex(f, u, v)] }
+/** World-unit distance from a water point to the nearest land (0 on land). */
+export const offshoreAt = (u: number, v: number) => { const f = getMapField(); return f.offshore[pixelIndex(f, u, v)] }

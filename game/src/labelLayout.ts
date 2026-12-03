@@ -16,8 +16,8 @@ const FIT = 0.9 // label width and height <= 2 * inscribedRadius * FIT
 const OVERHANG = 1.15 // small colonies may overhang the polygon by up to 15%
 const MIN_W = 9 // legibility floor for the label width, world units
 /** Per-colony label overrides: Rhode Island's wedge is tiny, so its name gets a larger floor and overhang. */
-const MIN_W_FOR: Record<string, number> = { 'Rhode Island': 11 }
-const OVERHANG_FOR: Record<string, number> = { 'Rhode Island': 1.6 }
+const MIN_W_FOR: Record<string, number> = { 'Rhode Island': 11, Massachusetts: 30, Connecticut: 22 }
+const OVERHANG_FOR: Record<string, number> = { 'Rhode Island': 1.6, Massachusetts: 1.35, Connecticut: 1.35 }
 const MAX_W = 48 // and a cap so big colonies do not get billboard-sized names (colonies are ~45% bigger now)
 
 export interface Candidate { x: number; z: number; r: number } // world position + inscribed radius (world units)

@@ -1,0 +1,14 @@
+{
+  "//": "Hand-measured New England outlines, in reference-image pixels (the owner's BetterMap3.jpg sheet region, u = px/850, v = px/1990). These override the traced outlines for the two colonies whose traced rings were unusable: Massachusetts (the flood leaked through the printed word MASSACHUSETTS, which touches the Atlantic, so the outline ran along the top of the lettering and left a bar across the colony) and Rhode Island (the narrow coastal wedge is 2-5 px wide, so the flood leaked around the west end of the Cape Cod hook and produced a loop that drew a line through Massachusetts). Measured from the owner's map: the New Hampshire/Massachusetts stroke runs (543,738)->(644,694); the Massachusetts/Connecticut stroke runs (551,790)->(622,767); the Connecticut/Rhode Island stroke runs (622,767)->(634,793); the Cape Cod hook runs (639,760)->(668,781).",
+  "Massachusetts": [
+    [543,738],[549,740],[569,733],[577,729],[582,725],[604,722],[628,713],[630,705],[640,694],[644,694],
+    [645,698],[648,704],[652,712],[657,721],[661,730],[665,738],[668,744],[670,750],[671,757],[669,764],[664,770],[658,775],
+    [652,770],[645,765],[639,760],[634,759],[627,761],[620,763],
+    [614,767],[600,772],[588,780],[551,790],[549,789],[546,781],[545,760]
+  ],
+  "Rhode Island": [
+    [620,763],[627,761],[634,759],[639,760],[645,765],[652,770],[658,775],[665,778],[668,781],
+    [662,785],[655,789],[649,793],[644,797],[639,799],
+    [634,793],[628,782],[626,773],[622,767]
+  ]
+}

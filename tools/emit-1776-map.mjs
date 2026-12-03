@@ -13,6 +13,13 @@ import path from 'path'
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const REF = path.join(ROOT, 'tools', 'reference')
 const polygons = JSON.parse(fs.readFileSync(path.join(REF, '1776-colonies.json'), 'utf8'))
+// Hand-measured overrides for colonies whose traced outline cannot be recovered
+// from the owner's map (see tools/reference/ne-overrides.json for the measurements).
+const overrides = JSON.parse(fs.readFileSync(path.join(REF, 'ne-overrides.json'), 'utf8'))
+for (const col of polygons.colonies) {
+  const ring = overrides[col.name]
+  if (ring) col.points = ring
+}
 const statesRaw = fs.readFileSync(path.join(REF, 'ne_50m_admin_1_states_provinces.geojson'), 'utf8')
 
 const CROP = polygons.crop || [0, 0, 850, 1700]
@@ -147,6 +154,49 @@ function closeJumps(points, maxJump = 60) {
   return out
 }
 
+// --- outline clean-up -------------------------------------------------------
+// The traced outlines follow the pixel edge of the owner's ink strokes, so a
+// hand-drawn straight border comes back as a staircase with a pixel of noise on
+// it. Simplify the ring (Ramer-Douglas-Peucker) so a straight stroke becomes a
+// straight line, then round the corners slightly (Chaikin). The owner's map is
+// drawn with clean straight borders and soft corners, and the game draws those
+// borders as ink ribbons, so this is what makes the ink read as drawn rather
+// than traced.
+function rdp(pts, eps) {
+  if (pts.length < 3) return pts
+  const keep = new Uint8Array(pts.length)
+  keep[0] = keep[pts.length - 1] = 1
+  const stack = [[0, pts.length - 1]]
+  while (stack.length) {
+    const [a, b] = stack.pop()
+    const [ax, ay] = pts[a], [bx, by] = pts[b]
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy)
+    let max = 0, idx = -1
+    for (let i = a + 1; i < b; i++) {
+      const [px, py] = pts[i]
+      const dist = len < 1e-9 ? Math.hypot(px - ax, py - ay) : Math.abs((px - ax) * dy - (py - ay) * dx) / len
+      if (dist > max) { max = dist; idx = i }
+    }
+    if (max > eps && idx > 0) { keep[idx] = 1; stack.push([a, idx]); stack.push([idx, b]) }
+  }
+  return pts.filter((_, i) => keep[i])
+}
+function chaikin(pts, rounds) {
+  let p = pts
+  for (let r = 0; r < rounds; r++) {
+    const q = []
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length]
+      q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25])
+      q.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75])
+    }
+    p = q
+  }
+  return p
+}
+const RDP_EPS = 2.2   // reference pixels: bigger than the stroke noise, smaller than a real bend
+const cleanRing = (pts) => chaikin(rdp(pts, RDP_EPS), 1)
+
 const colonies = polygons.colonies.filter((c) => c.points).map((c) => {
   const cap = CAPITALS[c.name]
   let capPx = null
@@ -188,10 +238,11 @@ const colonies = polygons.colonies.filter((c) => c.points).map((c) => {
       if (best) capPx = best
     }
   }
+  const ring = closeJumps(cleanRing(c.points))
   return {
     name: c.name,
     group: GROUP[c.name],
-    polygons: [closeJumps(c.points).map(([x, y]) => [+(x / CW).toFixed(5), +(y / CH).toFixed(5)])],
+    polygons: [ring.map(([x, y]) => [+(x / CW).toFixed(5), +(y / CH).toFixed(5)])],
     capital: cap ? { name: cap[0], u: capPx[0] / CW, v: capPx[1] / CH } : null,
   }
 })

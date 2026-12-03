@@ -11,6 +11,7 @@ import MapLabels from './MapLabels'
 import StateHouses from './StateHouses'
 import Riders from './Riders'
 import { getMapField } from './terrain'
+import { maskTexture } from './textures'
 
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.72, 0.42).normalize()
 
@@ -18,8 +19,8 @@ export default function GameScene() {
   // The sea mask for the Ocean shader: a lightly blurred copy of the land mask, so the foam
   // and depth gradients fade softly off the shore. (getMapField is ready: App waits for it.)
   const field = getMapField()
-  const landMask = field.blurTexture
-  const landSharp = field.texture
+  const landMask = maskTexture(field.blurCanvas, true)
+  const landSharp = maskTexture(field.maskCanvas)
 
   return (
     <>

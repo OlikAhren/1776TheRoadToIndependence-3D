@@ -5,7 +5,9 @@
 //
 // The mask is loaded asynchronously (loadMapField); everything else reads the
 // finished field through getMapField() after GameScene has waited for it.
-import * as THREE from 'three'
+// NOTE: this module deliberately does not import three.js. It holds the mask's numbers and the
+// raw canvases; the GPU textures are built in ./textures, which lives in the lazily loaded
+// scene chunk. That keeps three.js out of the first-paint bundle.
 import { COLONIES, RIDGE, MAP_W, MAP_D, GULF_WEST_RING } from './mapGeometry'
 
 export { MAP_W, MAP_D }
@@ -280,9 +282,10 @@ export interface MapField {
   offshore: Float32Array
   /** 0..1, per mask pixel: how deep inside a colony (colonies rasterised then blurred), used to keep hills off them */
   colony: Float32Array
-  /** sharp mask texture and a blurred copy (soft shore gradient for the Ocean shader) */
-  texture: THREE.Texture
-  blurTexture: THREE.Texture
+  /** the sharp mask canvas and a blurred copy (soft shore gradient for the Ocean shader);
+      ./textures turns them into GPU textures */
+  maskCanvas: HTMLCanvasElement
+  blurCanvas: HTMLCanvasElement
   /** terrain heights on the (GX+1) x (GZ+1) vertex grid */
   heights: Float32Array
 }
@@ -299,18 +302,15 @@ export function getMapField(): MapField {
 export function loadMapField(): Promise<MapField> {
   if (!loading) {
     loading = new Promise<MapField>((resolve, reject) => {
-      new THREE.TextureLoader().load(
-        import.meta.env.BASE_URL + 'landmask.png',
-        (tex) => {
-          try {
-            field = buildField(tex.image as HTMLImageElement)
-            tex.dispose()
-            resolve(field)
-          } catch (e) { reject(e) }
-        },
-        undefined,
-        (e) => reject(e),
-      )
+      const img = new Image()
+      img.onload = () => {
+        try {
+          field = buildField(img)
+          resolve(field)
+        } catch (e) { reject(e) }
+      }
+      img.onerror = () => reject(new Error('landmask.png failed to load'))
+      img.src = import.meta.env.BASE_URL + 'landmask.png'
     })
   }
   return loading
@@ -397,21 +397,7 @@ function buildField(img: HTMLImageElement): MapField {
   const bctx = blur.getContext('2d')!
   bctx.filter = 'blur(9px)'
   bctx.drawImage(out, 0, 0)
-  const mkTex = (c: HTMLCanvasElement, mipmaps = false) => {
-    const t = new THREE.CanvasTexture(c)
-    t.flipY = false
-    // Mipmaps matter: the ocean samples this mask at a grazing angle in the far
-    // north-west, and without them the minified lookup aliases into hard
-    // diagonal bands across the water.
-    t.generateMipmaps = mipmaps
-    t.minFilter = mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter
-    t.magFilter = THREE.LinearFilter
-    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping
-    t.anisotropy = 8
-    return t
-  }
-
-  const f: MapField = { W, H, land, inland, offshore, colony, texture: mkTex(out), blurTexture: mkTex(blur, true), heights: new Float32Array(0) }
+  const f: MapField = { W, H, land, inland, offshore, colony, maskCanvas: out, blurCanvas: blur, heights: new Float32Array(0) }
   f.heights = computeHeights(f)
   return f
 }

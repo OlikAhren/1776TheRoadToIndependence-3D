@@ -53,6 +53,7 @@
       <div class="hint" id="bstate"></div>
       <div class="row" style="flex-wrap:wrap; gap:6px">
         <button id="draw">Draw new outline</button>
+        <button id="close">Close outline</button>
         <button id="edit">Move points</button>
         <button id="undo">Undo point</button>
         <button id="clear">Use traced outline</button>
@@ -83,6 +84,8 @@
       <button id="zoom-out">&minus;</button><button id="zoom-in">+</button>
       <button id="fit">Fit</button>
       <span id="mode">read only</span>
+      <span style="font-size:11px; opacity:0.85">|<span style="color:#4cc9ff">&#9632;</span> drawing &nbsp;
+      <span style="color:#7ef07e">&#9632;</span> your outline &nbsp; <span style="color:#ffd166">&#9632;</span> traced</span>
     </div>
   </div>
 
@@ -147,7 +150,8 @@ function draw() {
   if (col) {
     const eff = (mode === 'draw' ? draft : (col.override || col.traced)) || [];
     if (eff.length > 1) {
-      ctx.strokeStyle = col.override ? '#ff5a3c' : '#ffd166';
+      // cyan = the outline you are drawing now, green = your saved drawing, amber = traced.
+      ctx.strokeStyle = mode === 'draw' ? '#4cc9ff' : (col.override ? '#7ef07e' : '#ffd166');
       ctx.lineWidth = 3;
       ctx.beginPath();
       eff.forEach((p, i) => { const X = (p[0] - ox) * scale, Y = (p[1] - oy) * scale; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
@@ -159,7 +163,11 @@ function draw() {
   }
   if (mode === 'draw' && draft && draft.length) {
     ctx.fillStyle = '#4cc9ff';
-    for (const p of draft) { ctx.beginPath(); ctx.arc((p[0] - ox) * scale, (p[1] - oy) * scale, 4, 0, 7); ctx.fill(); }
+    for (const p of draft) { ctx.beginPath(); ctx.arc((p[0] - ox) * scale, (p[1] - oy) * scale, 5, 0, 7); ctx.fill(); }
+    // Mark the first point: clicking it again closes the outline.
+    const f = draft[0];
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc((f[0] - ox) * scale, (f[1] - oy) * scale, 9, 0, 7); ctx.stroke();
   }
 }
 
@@ -193,7 +201,7 @@ cv.addEventListener('mousedown', (e) => {
     }
     draft = draft || [];
     draft.push([sx, sy]);
-    draw();
+    updateMode();
   }
 });
 window.addEventListener('mousemove', (e) => {
@@ -214,18 +222,22 @@ window.addEventListener('mouseup', () => {
   if (dragIdx >= 0) { dragIdx = -1; saveBorder(); }
 });
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && mode === 'draw') closeDraft();
-  if (e.key === 'Escape') { mode = 'read'; draft = null; updateMode(); }
+  // While drawing, Enter closes the outline. preventDefault stops a focused button from
+  // re-firing on Enter (which used to wipe the draft).
+  if (e.key === 'Enter' && mode === 'draw') { e.preventDefault(); closeDraft(); return; }
+  if (e.key === 'Escape') { mode = 'read'; draft = null; updateMode(); status('Drawing cancelled.'); }
 });
 
 function closeDraft() {
   const pts = draft ? draft.slice() : []
-  if (pts.length < 3) { status('An outline needs at least three points.'); return; }
+  if (pts.length < 3) { status('An outline needs at least three points - you have ' + pts.length + '.'); return; }
   mode = 'read'; draft = null; updateMode();
   saveBorder(pts);
 }
 function updateMode() {
-  $('mode').textContent = mode === 'draw' ? 'drawing: click to add points, Enter closes' : (mode === 'edit' ? 'moving points: drag them' : 'read only');
+  $('mode').textContent = mode === 'draw'
+    ? 'DRAWING ' + (draft ? draft.length : 0) + ' points - click to add, Enter or "Close outline" to save'
+    : (mode === 'edit' ? 'MOVING points - drag them' : 'read only');
   draw();
 }
 
@@ -238,7 +250,7 @@ async function saveBorder(explicit) {
   if (r.error) { status('Error: ' + r.error); return; }
   st.overrides = r.overrides;
   col.override = r.overrides[sel] || null;
-  status('Saved the outline for ' + sel + '.');
+  status('Saved the outline for ' + sel + ' (' + (col.override ? col.override.length : 0) + ' points). It is drawn in green now.');
   draw(); updateColonyState();
 }
 function updateColonyState() {
@@ -249,16 +261,26 @@ function updateColonyState() {
     : 'This colony uses the outline traced from your map.';
 }
 
-$('draw').onclick = () => { mode = 'draw'; draft = []; updateMode(); status('Click around the colony to place points. Enter closes the outline.'); };
-$('edit').onclick = () => {
+$('draw').onclick = (e) => {
+  e.currentTarget.blur();
+  mode = 'draw'; draft = []; updateMode();
+  status('Drawing ' + sel + ': click around it to place points, then press Enter or click "Close outline".');
+};
+$('close').onclick = (e) => { e.currentTarget.blur(); closeDraft(); };
+$('edit').onclick = (e) => {
+  e.currentTarget.blur();
   const col = st.colonies.find((x) => x.name === sel);
   if (!col) return;
   mode = 'edit'; draft = null;
   if (!col.override) { status('This colony has no hand-drawn outline yet - draw one first, or drag the traced points (which would then be saved as a drawing).'); }
   updateMode();
 };
-$('undo').onclick = () => { if (draft && draft.length) { draft.pop(); draw(); } };
-$('clear').onclick = async () => {
+$('undo').onclick = (e) => {
+  e.currentTarget.blur();
+  if (draft && draft.length) { draft.pop(); status('Point removed - ' + draft.length + ' left.'); draw(); updateMode(); }
+};
+$('clear').onclick = async (e) => {
+  e.currentTarget.blur();
   const r = await api('/api/overrides', { name: sel, points: null });
   st.overrides = r.overrides;
   const col = st.colonies.find((x) => x.name === sel); if (col) col.override = null;

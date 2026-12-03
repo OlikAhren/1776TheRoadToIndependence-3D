@@ -53,7 +53,7 @@ const writeJson = (p, v) => fs.writeFileSync(p, JSON.stringify(v, null, 2) + '\n
 function writeOverrides(path, name, points) {
   const raw = fs.existsSync(path) ? fs.readFileSync(path, 'utf8') : '{\n}\n'
   const key = JSON.stringify(name)
-  const re = new RegExp('(?:^|\\n)(  ' + key.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&') + ': \\[)', 'm')
+  const re = new RegExp('(?:^|\\n)(\\s*' + key.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&') + ': \\[)', 'm')
   const m = raw.match(re)
   if (!points) {
     if (!m) return
@@ -76,7 +76,8 @@ function writeOverrides(path, name, points) {
     const close = raw.indexOf('\n  ]', open)
     if (close < 0) return
     const end = close + '\n  ]'.length
-    fs.writeFileSync(path, raw.slice(0, start) + block + raw.slice(end))
+    const indent = (raw.slice(start, open).match(/^\s*/) || ['  '])[0]
+    fs.writeFileSync(path, raw.slice(0, start) + indent + block + raw.slice(end))
     return
   }
   // New colony: append before the closing brace.
@@ -154,7 +155,10 @@ const server = http.createServer(async (req, res) => {
         if (pts.length < 3) return json(res, 400, { error: 'an outline needs at least three points' })
         overrides[name] = pts
       }
+      console.log('[overrides] ' + name + ' points=' + (body.points === null ? 'null' : body.points.length) + ' at ' + new Date().toISOString())
       writeOverrides(P.overrides, name, body.points === null ? null : overrides[name])
+      const check = readJson(P.overrides, {})
+      console.log('[overrides] file now has: ' + Object.keys(check).filter((k) => !k.startsWith('//')).join(', '))
       return json(res, 200, { ok: true, overrides })
     }
 

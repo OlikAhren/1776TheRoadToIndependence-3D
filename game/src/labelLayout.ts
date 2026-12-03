@@ -6,9 +6,27 @@
 import { COLONY_SHAPES, toWorld, toSheet, colonyIndexAt, distanceTransform, pointInRing, type Pt } from './terrain'
 import { COLONIES } from './mapGeometry'
 
-export const HOUSE_R = 6.4 // footprint radius of an ordinary state house, world units
-export const GRAND_HOUSE_R = 8.0 // Independence Hall (Pennsylvania)
-export const houseRadius = (name: string) => (name === 'Pennsylvania' ? GRAND_HOUSE_R : HOUSE_R)
+export const HOUSE_R = 6.4 // footprint radius of the small-colony state houses (unchanged size), world units
+export const BIG_HOUSE_R = 10 // houses are now twice as large, except in the small colonies below
+export const GRAND_HOUSE_R = 14 // Independence Hall (Pennsylvania), doubled
+/** Colonies whose state house keeps its original size (they are too small for a doubled one). */
+export const SMALL_HOUSE_COLONIES = new Set(['Rhode Island', 'Connecticut', 'Delaware'])
+export const houseRadius = (name: string) => (name === 'Pennsylvania' ? GRAND_HOUSE_R : SMALL_HOUSE_COLONIES.has(name) ? HOUSE_R : BIG_HOUSE_R)
+/** Size multiplier of a state house relative to the previous (pre-doubling) size. */
+export const houseSizeMul = (name: string) => (SMALL_HOUSE_COLONIES.has(name) ? 1 : 2)
+
+/** Hand-set label centres (sheet space) and widths. A house override puts the state house at that sheet point. */
+const LABEL_OVERRIDE: Record<string, { u: number; v: number; width: number }> = {
+  Massachusetts: { u: 0.697, v: 0.379, width: 21 },
+  Connecticut: { u: 0.697, v: 0.4045, width: 24 },
+  'Rhode Island': { u: 0.766, v: 0.3895, width: 10 },
+}
+/** State houses sit NORTH of the label, so the text stays readable below. */
+const HOUSE_OVERRIDE: Record<string, { u: number; v: number }> = {
+  Massachusetts: { u: 0.745, v: 0.3625 }, // Boston, nudged south-east so the doubled house clears the name
+  Connecticut: { u: 0.697, v: 0.3945 },
+  'Rhode Island': { u: 0.783, v: 0.3795 },
+}
 
 const GRID = 128 // the local rasterisation grid per colony
 const PAD = 2 // empty cells around the shape so the border cells have distance 0
@@ -147,7 +165,8 @@ let cached: Layout | null = null
 export function getLayout(aspectOf: AspectFn): Layout {
   if (cached) return cached
   const houses: HousePlacement[] = COLONIES.map((c, ci) => {
-    const [x, z] = capitalSeat(ci)
+    const ho = HOUSE_OVERRIDE[c.name]
+    const [x, z] = ho ? toWorld(ho.u, ho.v) : capitalSeat(ci)
     return { name: c.name, x, z, radius: houseRadius(c.name), grand: c.name === 'Pennsylvania' }
   })
   const labels: LabelPlacement[] = []
@@ -161,6 +180,14 @@ export function getLayout(aspectOf: AspectFn): Layout {
     const name = COLONY_SHAPES[ci].name
     const house = houses[ci]
     const aspect = aspectOf(name)
+    const ov = LABEL_OVERRIDE[name]
+    if (ov) {
+      const [ox, oz] = toWorld(ov.u, ov.v)
+      const lp = { name, x: ox, z: oz, width: ov.width, height: ov.width / aspect, r: 0, candidates: [] as Candidate[] }
+      labels[ci] = lp
+      placed.push(lp)
+      continue
+    }
     // Candidate centres: the inscribed-circle poles plus a coarse lattice of interior points.
     // A long name wants a long, thin spot, which the circle poles do not always find.
     const cands = poleCandidates(ci)

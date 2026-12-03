@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { useMemo } from 'react'
 import { heightAt, isLandAt, inlandAt, colonyIndexAt, toWorld, mulberry32 } from './terrain'
 import { RIDGE, MAP_W } from './mapGeometry'
+import { inBritRibbon } from './britRibbon'
 
 export const MOUNTAIN_COUNT = 240
 // Five staggered rows across a band centred on RIDGE. Row offsets are fractions (-1..1) of the local
@@ -87,6 +88,8 @@ export default function Mountains() {
       if (colonyIndexAt(u, v) >= 0 || colonyIndexAt(u + reach, v) >= 0 || colonyIndexAt(u - reach, v) >= 0 ||
           colonyIndexAt(u, v + reach * 0.5) >= 0 || colonyIndexAt(u, v - reach * 0.5) >= 0) continue
       const [wx, wz] = toWorld(u, v)
+      // Peaks never stand in the "British Territory" lettering.
+      if (inBritRibbon(wx, wz, 9)) continue
       dummy.position.set(wx, heightAt(u, v) - 0.15, wz)
       dummy.rotation.set(0, rand() * Math.PI * 2, 0)
       dummy.scale.set(w, h, w * (0.8 + rand() * 0.4))

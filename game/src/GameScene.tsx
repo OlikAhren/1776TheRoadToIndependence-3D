@@ -10,6 +10,7 @@ import ColonyBorders from './ColonyBorders'
 import MapLabels from './MapLabels'
 import StateHouses from './StateHouses'
 import Riders from './Riders'
+import Props from './Props'
 import { getMapField } from './terrain'
 import { maskTexture } from './textures'
 
@@ -54,6 +55,7 @@ export default function GameScene() {
       <MapLabels />
       <StateHouses />
       <Riders />
+      <Props />
 
       {/* Post-processing: a gentle bloom on the sun glint, SMAA edges, and a
           vignette that frames the map like an old document. */}

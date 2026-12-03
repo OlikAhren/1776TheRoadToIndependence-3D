@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { useMemo } from 'react'
 import { heightAtXZ } from './terrain'
-import { getLayout } from './labelLayout'
+import { getLayout, houseSizeMul } from './labelLayout'
 
 /** Houses are double the earlier size (1.18 -> 2.36) so they read at the scale of the map. */
 const HOUSE_SCALE = 2.36
@@ -22,8 +22,8 @@ function roofGeometry(w: number, d: number, h: number) {
   return g
 }
 
-function StateHouse({ position, grand }: { position: [number, number, number]; grand: boolean }) {
-  const s = (grand ? 1.3 : 1) * HOUSE_SCALE
+function StateHouse({ position, grand, mul }: { position: [number, number, number]; grand: boolean; mul: number }) {
+  const s = (grand ? 1.3 : 1) * HOUSE_SCALE * mul
   const w = 3.0 * s, d = 1.8 * s, wallH = 1.3 * s, roofH = 0.8 * s
   const roofGeo = useMemo(() => roofGeometry(w + 0.3, d + 0.3, roofH), [w, d, roofH])
   return (
@@ -62,11 +62,11 @@ export default function StateHouses() {
   // The layout already keeps each house clear of its colony's title (see labelLayout.ts).
   // The aspect callback is only consulted on the first call; MapLabels normally primes it.
   const houses = useMemo(() => getLayout(() => 6).houses.map((h) => ({
-    name: h.name, grand: h.grand, pos: [h.x, heightAtXZ(h.x, h.z) - 0.05, h.z] as [number, number, number],
+    name: h.name, grand: h.grand, mul: houseSizeMul(h.name), pos: [h.x, heightAtXZ(h.x, h.z) - 0.05, h.z] as [number, number, number],
   })), [])
   return (
     <group>
-      {houses.map((h) => <StateHouse key={h.name} position={h.pos} grand={h.grand} />)}
+      {houses.map((h) => <StateHouse key={h.name} position={h.pos} grand={h.grand} mul={h.mul} />)}
     </group>
   )
 }

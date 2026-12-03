@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { useMemo } from 'react'
 import { heightAtXZ, toWorld, toSheet, isLandAt, WATER_Y, GULF_OF_MEXICO_LABEL } from './terrain'
 import { BRITISH_TERRITORY_LABEL, ATLANTIC_LABEL } from './mapGeometry'
+import { britRibbon } from './britRibbon'
 import { getLayout } from './labelLayout'
 
 const FONT = 'Georgia, "Times New Roman", serif'
@@ -89,6 +90,7 @@ export default function MapLabels() {
       if (!textures.has(name)) textures.set(name, inkTexture(name.toUpperCase(), 52, 3, '#2b1d12', 0.85))
       return textures.get(name)!.aspect
     })
+    for (const l of layout.labels) if (!textures.has(l.name)) textures.set(l.name, inkTexture(l.name.toUpperCase(), 52, 3, '#2b1d12', 0.85))
     return layout.labels.map((l) => ({
       key: l.name,
       tex: textures.get(l.name)!.tex,
@@ -99,14 +101,31 @@ export default function MapLabels() {
   }, [])
 
   const extra = useMemo(() => {
-    // "British Territory": horizontal, faint, flat on the land west of the range. Anchor and width
-    // come from mapGeometry; the placement check slides/shrinks it so it never straddles a shore.
-    const brit = inkTexture('British Territory', 64, 6, '#2b1d12', 0.55, true)
-    const bw = BRITISH_TERRITORY_LABEL.width
-    const bh = bw / brit.aspect
-    const [bx0, bz0] = toWorld(BRITISH_TERRITORY_LABEL.u, BRITISH_TERRITORY_LABEL.v)
-    // The label is turned 90 deg CCW, so its footprint on the ground is bh wide (east-west) by bw long (north-south).
-    const bf = fitOnSurface(bx0, bz0, bh, bw, true)
+    // Big letters running along the Appalachian crest (south -> north), set just west of the crest
+    // on the open land. The strip is shared with the forest and the peaks so nothing grows or
+    // pokes through the lettering, and every edge vertex follows the ground it covers.
+    const brit = inkTexture('British Territory', 64, 6, '#2b1d12', 0.7, true)
+    void BRITISH_TERRITORY_LABEL
+    const R = britRibbon()
+    const bh = Math.min(R.half * 2, R.len / brit.aspect)
+    const bw = bh * brit.aspect
+    const NS = 64
+    const bpos: number[] = [], buv: number[] = [], bidx: number[] = []
+    for (let i = 0; i <= NS; i++) {
+      const s = i / NS - 0.5
+      const px = R.cx + R.dx * s * bw, pz = R.cz + R.dz * s * bw
+      // baseline on the east side, tops on the west side; each edge follows the ground
+      const bx = px - R.nx * bh / 2, bz = pz - R.nz * bh / 2
+      const tx = px + R.nx * bh / 2, tz = pz + R.nz * bh / 2
+      bpos.push(bx, heightAtXZ(bx, bz) + 0.8, bz, tx, heightAtXZ(tx, tz) + 0.8, tz)
+      buv.push(i / NS, 0, i / NS, 1)
+      if (i > 0) { const a = (i - 1) * 2; bidx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+    }
+    const bgeo = new THREE.BufferGeometry()
+    bgeo.setAttribute('position', new THREE.Float32BufferAttribute(bpos, 3))
+    bgeo.setAttribute('uv', new THREE.Float32BufferAttribute(buv, 2))
+    bgeo.setIndex(bidx)
+    const bf = { x: 0, z: 0, scale: 1 }; void bf; void fitOnSurface
     // "ATLANTIC" over "OCEAN", left to right, faint and flat on the water.
     const atl = inkTextureLines(['ATLANTIC', 'OCEAN'], 72, 14, '#e6eef2', 0.4, true)
     const aw = ATLANTIC_LABEL.width
@@ -121,7 +140,7 @@ export default function MapLabels() {
     const gf = fitOnSurface(gx0, gz0, gw, gh, false)
     return {
       gulf: { tex: gulf.tex, width: gw * gf.scale, height: gh * gf.scale, pos: [gf.x, WATER_Y + 0.08, gf.z] as [number, number, number] },
-      brit: { tex: brit.tex, width: bw * bf.scale, height: bh * bf.scale, pos: [bf.x, heightAtXZ(bf.x, bf.z) + 0.5, bf.z] as [number, number, number] },
+      brit: { tex: brit.tex, geo: bgeo },
       atl: { tex: atl.tex, width: aw * af.scale, height: ah * af.scale, pos: [af.x, WATER_Y + 0.08, af.z] as [number, number, number] },
     }
   }, [])
@@ -135,9 +154,8 @@ export default function MapLabels() {
         </mesh>
       ))}
       {/* British Territory: rotated 90 deg counter-clockwise seen from above, so it reads bottom-to-top (south -> north). */}
-      <mesh position={extra.brit.pos} rotation={[-Math.PI / 2, 0, Math.PI / 2]} renderOrder={4}>
-        <planeGeometry args={[extra.brit.width, extra.brit.height]} />
-        <meshBasicMaterial map={extra.brit.tex} transparent depthWrite={false} toneMapped={false} />
+      <mesh geometry={extra.brit.geo} renderOrder={4} frustumCulled={false}>
+        <meshBasicMaterial map={extra.brit.tex} transparent depthWrite={false} depthTest={false} toneMapped={false} side={THREE.DoubleSide} />
       </mesh>
       <mesh position={extra.gulf.pos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
         <planeGeometry args={[extra.gulf.width, extra.gulf.height]} />

@@ -181,7 +181,35 @@ function colonyRuns(): Pt[][] {
     }
   })
   // Fragments shorter than ~6 world units are just stubs left between two dropped stretches; drop them.
-  return runs.filter((r) => r.length >= 16)   // 16 samples = 16 world units: real border, not a dash
+  // Short runs (>= 6 world units) are kept: the CT/RI and NJ/DE dividers are only ~9-12 units long.
+  // Explicit CT/RI divider: from the Massachusetts border down to the shore, never culled (the share
+  // and coast-snap tests above chop its two ends and leave a stub).
+  const ct = COLONY_SHAPES.find((s) => s.name === 'Connecticut')
+  if (ct) {
+    const ring = ct.rings[0]
+    const sel = ring.filter(([u, v]) => v >= 0.3845 && v <= 0.4005 && u >= 0.7245 && u <= 0.746 && !(u < 0.7 ))
+    const first = sel.slice(0, sel.findIndex((p, i) => i > 0 && p[1] < sel[i - 1][1]) < 0 ? sel.length : undefined)
+    if (first.length > 2) {
+      const line: Pt[] = []
+      for (let e = 0; e < first.length - 1; e++) {
+        const [ax, az] = toWorld(first[e][0], first[e][1]), [bx, bz] = toWorld(first[e + 1][0], first[e + 1][1])
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / STEP))
+        for (let s = 0; s < n; s++) line.push([ax + ((bx - ax) * s) / n, az + ((bz - az) * s) / n])
+      }
+      line.push(toWorld(first[first.length - 1][0], first[first.length - 1][1]))
+      // Continue the last direction while still on land, so the divider reaches the shore.
+      const [lx, lz] = line[line.length - 1], [px, pz] = line[line.length - 4] ?? line[0]
+      const dl = Math.hypot(lx - px, lz - pz) || 1
+      for (let s = 1; s <= 14; s++) {
+        const x = lx + ((lx - px) / dl) * s, z = lz + ((lz - pz) / dl) * s
+        const [su, sv] = toSheet(x, z)
+        if (!isLandAt(su, sv) || inlandAt(su, sv) < 1.2) break
+        line.push([x, z])
+      }
+      runs.push(line)
+    }
+  }
+  return runs.filter((r) => r.length >= 6)
 }
 
 export default function ColonyBorders() {

@@ -58,6 +58,14 @@ const fragmentShader = /* glsl */`
     return vec2(a + c + d, b + c - d * 0.7);
   }
 
+  // Cheap value noise + 2-octave fbm (no textures): used to warp the swell so it never tiles.
+  float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  float fbm2(vec2 p) { return vnoise(p) * 0.65 + vnoise(p * 2.13 + 7.1) * 0.35; }
+
   void main() {
     // Sample the (blurred) land mask so the water knows where the coast is. The mask
     // texture has flipY = false, so sheet uv indexes it directly; past the east edge the
@@ -77,16 +85,36 @@ const fragmentShader = /* glsl */`
     land *= 1.0 - eastOpen;
     sharp *= 1.0 - eastOpen;
 
-    vec2 wp = vWorld.xz * 0.9;
-    float w = wave(wp, uTime);
-    vec2 g = waveGrad(wp, uTime);
+    // Domain warp: the swell coordinates are pushed around by slow noise, and its amplitude is
+    // modulated by a second noise, so no repeat distance is visible.
+    vec2 q = vWorld.xz * 0.9;
+    vec2 warp = vec2(fbm2(vWorld.xz * 0.021 + uTime * 0.02), fbm2(vWorld.xz * 0.021 + 31.7 - uTime * 0.015)) - 0.5;
+    vec2 wp = q + warp * 9.0;
+    float amp = 0.85 + 0.3 * fbm2(vWorld.xz * 0.012 + 5.0);
+    float w = wave(wp, uTime) * amp;
+    vec2 g = waveGrad(wp, uTime) * amp;
     // Fine, fast texture rather than wide bands: a low-frequency modulation here
     // turns every shoreline into a striped ribbon.
     float foam = smoothstep(0.34, 0.72, land) * (0.9 + 0.1 * sin(uTime * 2.4 + vWorld.x * 5.0 + vWorld.z * 4.0));
+    // Surf: broken wavelets rolling in toward the shore (rings of the blurred mask, noise-broken),
+    // plus a lacy fringe in the shallows and sparkling splash flecks right at the edge.
+    float n1 = fbm2(vWorld.xz * 0.35 + uTime * 0.05);
+    float shoreD = 1.0 - land; // 0 at the shore, rises seaward
+    float ph = shoreD * 14.0 - uTime * 0.7 + n1 * 3.0;
+    float rolls = smoothstep(0.78, 0.98, sin(ph * 2.2)) * smoothstep(0.55, 0.12, shoreD) * smoothstep(0.0, 0.1, shoreD) * smoothstep(0.35, 0.65, n1);
+    float lace = smoothstep(0.50, 0.62, vnoise(vWorld.xz * 0.9 + uTime * 0.12)) * smoothstep(0.30, 0.52, land) * (1.0 - smoothstep(0.62, 0.8, land));
+    float fleck = smoothstep(0.82, 0.95, vnoise(vWorld.xz * 2.6 + vec2(uTime * 0.6, -uTime * 0.4))) * smoothstep(0.2, 0.5, land);
+    foam = clamp(foam + rolls * 0.75 + lace * 0.5 + fleck * 0.6, 0.0, 1.0);
+    // Faint whitecaps far out, only on the crests of the warped swell.
+    // Streaks: noise stretched along the wind direction (x) and squeezed across it, thresholded high so few survive.
+    vec2 sp = vec2(vWorld.x * 0.05 + vWorld.z * 0.12, vWorld.z * 0.5 - vWorld.x * 0.05);
+    float streak = smoothstep(0.80, 0.93, vnoise(sp + vec2(uTime * 0.05, 0.0)) * 0.6 + vnoise(sp * 2.3 + 11.0) * 0.4);
+    float cap = streak * smoothstep(0.35, 0.7, w) * 0.28 * (1.0 - smoothstep(0.0, 0.5, land));
 
     float depth = smoothstep(0.0, 0.42, sharp);
     vec3 color = mix(uShallow, uDeep, depth);
-    color = mix(color, uFoam, foam * 0.55);
+    color = mix(color, uFoam, foam * 0.62);
+    color = mix(color, uFoam, cap);
 
     // Sun glint on the swell.
     // Surface normal from the swell gradient (strong tilt = visibly wavy), lit by the sun.
@@ -94,8 +122,8 @@ const fragmentShader = /* glsl */`
     float spec = pow(max(dot(reflect(-uSunDir, n), normalize(cameraPosition - vWorld)), 0.0), 36.0);
     color += vec3(1.0, 0.93, 0.78) * spec * 0.85 * (1.0 - depth * 0.3);
     // Crests lighter, troughs darker, so the swell reads even away from the glint.
-    color *= 1.0 + w * 0.13;
-    color += vec3(0.05, 0.07, 0.08) * smoothstep(0.55, 1.0, w) * (0.4 + depth * 0.6);
+    color *= 1.0 + w * 0.05;
+    color += vec3(0.02, 0.03, 0.035) * smoothstep(0.55, 1.0, w) * (0.4 + depth * 0.6);
 
     // Subtle banding, like an old map's engraved water.
     color += vec3(0.006, 0.008, 0.010) * sin(vWorld.z * 0.9 + uTime * 0.16) * (0.25 + depth * 0.35);

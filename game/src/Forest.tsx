@@ -4,14 +4,17 @@
 import React from 'react'
 import * as THREE from 'three'
 import { useMemo } from 'react'
+import { inBritRibbon } from './britRibbon'
 import { toWorld, heightAt, isLandAt, inlandAt, distanceToPolyline, colonyIndexAt, mulberry32, BEACH_W } from './terrain'
 import { COLONIES, RIDGE } from './mapGeometry'
 
 /** Total trees, and the share of each zone. */
 export const TREE_COUNT = 1100
-const RIDGE_SHARE = 0.45 // dense band along the Appalachians (within RIDGE_BAND of the crest, sheet units)
-const WEST_SHARE = 0.40 // broad scatter over British territory
-// the remaining 15% are sparse trees inside the colonies
+const RIDGE_SHARE = 0.36 // dense band along the Appalachians (within RIDGE_BAND of the crest, sheet units)
+const WEST_SHARE = 0.27 // broad scatter over British territory, on the sheet
+const FAR_SHARE = 0.355 // far west: the land beyond the sheet's west edge (u < 0)
+// the remaining ~1.5% are sparse trees inside the colonies (about 10% of the old share)
+const TREE_SCALE = 2 // trees are twice their former size
 const RIDGE_BAND = 0.03
 
 /** A hand-built tree: tapered trunk plus layered foliage cones. */
@@ -78,32 +81,34 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
     const matrices: THREE.Matrix4[] = []
     const dummy = new THREE.Object3D()
     const capitals = COLONIES.map((c) => toWorld(c.capital.u, c.capital.v))
-    const quota = { ridge: Math.round(count * RIDGE_SHARE), west: Math.round(count * WEST_SHARE), colony: 0 }
-    quota.colony = count - quota.ridge - quota.west
-    const got = { ridge: 0, west: 0, colony: 0 }
+    const quota = { ridge: Math.round(count * RIDGE_SHARE), west: Math.round(count * WEST_SHARE), far: Math.round(count * FAR_SHARE), colony: 0 }
+    quota.colony = count - quota.ridge - quota.west - quota.far
+    const got = { ridge: 0, west: 0, far: 0, colony: 0 }
 
     let tries = 0
     while (matrices.length < count && tries < count * 400) {
       tries++
       // Candidates over the whole sheet; the zone tests below decide what is kept.
-      const u = rand(), v = rand()
+      const u = -0.65 + rand() * 1.65, v = rand()
       if (!isLandAt(u, v)) continue // also excludes the lakes and the sea
+      if (u > 1 || (u < 0 && v > 0.8)) continue
+      { const [bx, bz] = toWorld(u, v); if (inBritRibbon(bx, bz)) continue } // keep the BRITISH TERRITORY lettering clear
       if (inlandAt(u, v) < BEACH_W + 2) continue // not on the beach / cliff lip
       const colony = colonyIndexAt(u, v) >= 0
       const nearRidge = distanceToPolyline(u, v, RIDGE) < RIDGE_BAND
-      let zone: 'ridge' | 'west' | 'colony'
+      let zone: 'ridge' | 'west' | 'far' | 'colony'
       if (nearRidge) zone = 'ridge'
       else if (colony) zone = 'colony'
-      else zone = 'west'
+      else zone = u < 0 ? 'far' : 'west'
       if (got[zone] >= quota[zone]) continue
       const [wx, wz] = toWorld(u, v)
       let tooClose = false
-      for (const [cx, cz] of capitals) if (Math.hypot(cx - wx, cz - wz) < 5) { tooClose = true; break }
+      for (const [cx, cz] of capitals) if (Math.hypot(cx - wx, cz - wz) < 9) { tooClose = true; break }
       if (tooClose) continue
       got[zone]++
 
       const h = heightAt(u, v)
-      const scale = 0.8 + rand() * 0.7
+      const scale = (0.8 + rand() * 0.7) * TREE_SCALE
       dummy.position.set(wx, h - 0.15, wz)
       dummy.rotation.y = rand() * Math.PI * 2
       dummy.scale.set(scale * (0.85 + rand() * 0.3), scale, scale * (0.85 + rand() * 0.3))

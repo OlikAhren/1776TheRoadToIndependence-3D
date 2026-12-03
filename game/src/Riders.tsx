@@ -13,7 +13,7 @@ export interface RiderOrder { riderIndex: number; toColony: string }
 
 const MAX_RIDERS = 10 // per colony
 const WORLD_PER_RIDER = 190 // world-unit² of colony area per rider, so small colonies get 1-2 and big ones 10
-const RIDER_SCALE = 0.75
+const RIDER_SCALE = 1.5 // doubled
 
 /**
  * A low-poly horse and rider built from primitives, then merged per material so the whole herd of
@@ -71,7 +71,7 @@ function pickPoints(name: string, rand: () => number): [number, number][] {
   const layout = getLayout(() => 6)
   const label = layout.labels.find((l) => l.name === name)!
   const house = layout.houses.find((h) => h.name === name)!
-  const mu = 3 / MAP_W, mv = 3 / MAP_D // keep ~3 world units clear of the border so a rider never stands on the line
+  const mu = 5 / MAP_W, mv = 5 / MAP_D // keep ~3 world units clear of the border so a rider never stands on the line
   const out: [number, number][] = []
   for (let k = 0; k < 6000 && out.length < want; k++) {
     const u = u0 + rand() * (u1 - u0)
@@ -81,10 +81,10 @@ function pickPoints(name: string, rand: () => number): [number, number][] {
         !pointInRing(u, v + mv, ring) || !pointInRing(u, v - mv, ring)) continue
     if (inlandAt(u, v) < 5) continue // off the beach and the cliff edge
     const [x, z] = toWorld(u, v)
-    if (Math.abs(x - label.x) < label.width / 2 + 2 && Math.abs(z - label.z) < label.height / 2 + 2) continue
-    if (Math.hypot(x - house.x, z - house.z) < house.radius + 3) continue
+    if (Math.abs(x - label.x) < label.width / 2 + 4 && Math.abs(z - label.z) < label.height / 2 + 4) continue
+    if (Math.hypot(x - house.x, z - house.z) < house.radius + 5) continue
     let ok = true
-    for (const [pu, pv] of out) { const [px, pz] = toWorld(pu, pv); if (Math.hypot(px - x, pz - z) < 7) { ok = false; break } }
+    for (const [pu, pv] of out) { const [px, pz] = toWorld(pu, pv); if (Math.hypot(px - x, pz - z) < 12) { ok = false; break } }
     if (ok) out.push([u, v])
   }
   return out

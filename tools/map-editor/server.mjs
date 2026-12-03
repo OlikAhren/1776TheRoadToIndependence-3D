@@ -33,7 +33,10 @@ const PORT = Number(process.env.MAP_EDITOR_PORT || 5177)
 // Localhost by default: the editor can commit and push with the repository's deploy key.
 // Set MAP_EDITOR_HOST=0.0.0.0 only on a network you trust.
 const HOST = process.env.MAP_EDITOR_HOST || '127.0.0.1'
-const SSH = 'ssh -F /dev/null -i ~/.ssh/id_ed25519_github_3d -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new'
+// The 3D repo's remote is git@github.com-3d:..., and ~/.ssh/config maps that alias to the
+// 3D repo's deploy key. Do NOT override ssh here: `-F /dev/null` throws the config away, so
+// the alias cannot be resolved and the push fails with "Could not resolve hostname github.com-3d".
+// Set MAP_EDITOR_SSH to override deliberately.
 
 function send(res, code, body, type = 'application/json') {
   res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' })
@@ -175,7 +178,8 @@ const server = http.createServer(async (req, res) => {
         if (!commit.ok) return json(res, 500, { error: 'commit failed', stderr: commit.stderr })
         committed = true
       }
-      const push = await run('git', ['push', 'origin', 'HEAD'], { env: { GIT_SSH_COMMAND: SSH } })
+      const sshEnv = process.env.MAP_EDITOR_SSH ? { GIT_SSH_COMMAND: process.env.MAP_EDITOR_SSH } : {}
+      const push = await run('git', ['push', 'origin', 'HEAD'], { env: sshEnv })
       if (!push.ok) return json(res, 500, { error: 'push failed', stdout: push.stdout, stderr: push.stderr })
       return json(res, 200, { ok: true, committed, pushed: true })
     }

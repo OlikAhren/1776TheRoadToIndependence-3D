@@ -237,7 +237,13 @@ window.addEventListener('mousemove', (e) => {
 });
 window.addEventListener('mouseup', () => {
   panning = false;
-  if (dragIdx >= 0) { dragIdx = -1; saveBorder(); }
+  if (dragIdx >= 0) {
+    dragIdx = -1;
+    // Deliberately NOT saved here: a stray drag must never replace an outline.
+    // The owner presses "Save this outline" when they are happy with it.
+    status('Point moved. Press "Save this outline" to keep it, or "Use traced outline" to undo.')
+    updateMode()
+  }
 });
 window.addEventListener('keydown', (e) => {
   // While drawing, Enter closes the outline. preventDefault stops a focused button from
@@ -272,11 +278,14 @@ async function saveBorder(explicit) {
   const col = st.colonies.find((x) => x.name === sel);
   if (!col) return;
   const pts = explicit || (mode === 'edit' ? (col.override || col.traced) : draft) || [];
+  const fromTraced = mode === 'edit' && !col.override;
   const r = await api('/api/overrides', { name: sel, points: pts.length ? pts : null });
   if (r.error) { status('Error: ' + r.error); return; }
   st.overrides = r.overrides;
   col.override = r.overrides[sel] || null;
-  status('Saved and closed: ' + sel + ' now uses your outline (' + (col.override ? col.override.length : 0) + ' points), drawn in green. Amber would mean the traced outline - click "Use traced outline" to go back to that.');
+  status('Saved and closed: ' + sel + ' now uses your outline (' + (col.override ? col.override.length : 0) + ' points), drawn in green.'
+    + (fromTraced ? ' This was the traced outline, edited - click "Use traced outline" to go back to the traced shape.' : '')
+    + ' Amber would mean the traced outline.');
   draw(); updateColonyState();
 }
 function updateColonyState() {
@@ -312,7 +321,7 @@ $('clear').onclick = async (e) => {
   const col = st.colonies.find((x) => x.name === sel); if (col) col.override = null;
   status('Reverted ' + sel + ' to the traced outline.'); updateColonyState(); draw();
 };
-$('save-border').onclick = () => saveBorder();
+$('save-border').onclick = (e) => { e.currentTarget.blur(); saveBorder() };
 
 $('save-colours').onclick = async () => {
   const r = await api('/api/palette', {

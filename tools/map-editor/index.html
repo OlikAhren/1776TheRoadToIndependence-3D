@@ -158,7 +158,9 @@ function draw() {
       ctx.lineWidth = 3;
       ctx.beginPath();
       eff.forEach((p, i) => { const X = (p[0] - ox) * scale, Y = (p[1] - oy) * scale; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
-      if (mode === 'draw' && draft.length > 2) ctx.closePath();
+      // Always close the ring: a colony outline is a closed loop, so without this the line
+      // stops at the last point and leaves a visible gap back to the first.
+      ctx.closePath();
       ctx.stroke();
       ctx.fillStyle = ctx.strokeStyle;
       for (const p of eff) { ctx.beginPath(); ctx.arc((p[0] - ox) * scale, (p[1] - oy) * scale, 4, 0, 7); ctx.fill(); }
@@ -274,7 +276,7 @@ async function saveBorder(explicit) {
   if (r.error) { status('Error: ' + r.error); return; }
   st.overrides = r.overrides;
   col.override = r.overrides[sel] || null;
-  status('Saved the outline for ' + sel + ' (' + (col.override ? col.override.length : 0) + ' points). It is drawn in green now.');
+  status('Saved and closed: ' + sel + ' now uses your outline (' + (col.override ? col.override.length : 0) + ' points), drawn in green. Amber would mean the traced outline - click "Use traced outline" to go back to that.');
   draw(); updateColonyState();
 }
 function updateColonyState() {

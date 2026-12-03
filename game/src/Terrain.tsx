@@ -4,19 +4,19 @@
 import * as THREE from 'three'
 import { useMemo } from 'react'
 import { getMapField, GX, GZ, gridU, gridV, toWorld, colonyIndexAt, COLONY_SHAPES, SHORE_H, SEA_FLOOR, BEACH_W, ridgeUAt, fbm } from './terrain'
-import { GROUPS } from './groups'
 import { makeParchment } from './parchment'
-
-const GROUP_TINT: Record<string, THREE.Color> = {
-  newEngland: new THREE.Color(GROUPS.newEngland.color),
-  middle: new THREE.Color(GROUPS.middle.color),
-  southern: new THREE.Color(GROUPS.southern.color),
-}
+import { usePalette } from './palette'
 
 /** The paper texture repeats once per PAPER_TILE world units (UV = position.xz / PAPER_TILE). */
 const PAPER_TILE = 90
 
 export default function Terrain() {
+  const palette = usePalette()
+  const groupTint = useMemo(() => ({
+    newEngland: new THREE.Color(palette.groups.newEngland),
+    middle: new THREE.Color(palette.groups.middle),
+    southern: new THREE.Color(palette.groups.southern),
+  }), [palette])
   const { geometry, parchment, backdropTex } = useMemo(() => {
     const f = getMapField()
     const nx = GX + 1, nz = GZ + 1
@@ -74,7 +74,7 @@ export default function Terrain() {
         } else {
           // Regional tints only INSIDE a colony polygon; everything else is British territory.
           const k = colonyIndexAt(u, v)
-          if (k >= 0) c.copy(paper).lerp(GROUP_TINT[COLONY_SHAPES[k].group], 0.72)
+          if (k >= 0) c.copy(paper).lerp(groupTint[COLONY_SHAPES[k].group as 'newEngland' | 'middle' | 'southern'], 0.72)
           else britain(c)
           // Sandy beach band along the shore (distance from the mask's shore, world units).
           const px = Math.min(f.W - 1, Math.floor(u * f.W)), py = Math.min(f.H - 1, Math.floor(v * f.H))

@@ -4,6 +4,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import Hud from './Hud'
 import { loadMapField } from './terrain'
+import { loadPalette } from './palette'
 
 const SceneRoot = lazy(() => import('./SceneRoot'))
 
@@ -21,6 +22,8 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const [error, setError] = useState(false)
   useEffect(() => { loadMapField().then(() => setReady(true), () => setError(true)) }, [])
+  // Colours and border ink can be changed from the map editor; fetch them at startup.
+  useEffect(() => { void loadPalette() }, [])
   // Start the scene chunk downloading straight away: it runs in parallel with the mask decode.
   useEffect(() => { void import('./SceneRoot') }, [])
   if (error) return <div style={{ color: '#eee', padding: 20 }}>The map could not be loaded.</div>

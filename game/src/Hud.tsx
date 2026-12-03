@@ -2,6 +2,7 @@
 // groups, and a hint for the controls.
 import React from 'react'
 import { GROUPS } from './groups'
+import { usePalette } from './palette'
 
 const panel: React.CSSProperties = {
   position: 'absolute',
@@ -19,6 +20,7 @@ const panel: React.CSSProperties = {
 }
 
 export default function Hud() {
+  const palette = usePalette()
   return (
     <div style={panel}>
       <div style={{ fontSize: 17, fontWeight: 'bold', letterSpacing: '0.3px' }}>
@@ -31,7 +33,7 @@ export default function Hud() {
       <div style={{ fontSize: 11, fontWeight: 'bold', marginBottom: 5 }}>Colonies</div>
       {Object.entries(GROUPS).map(([key, g]) => (
         <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11, marginBottom: 3 }}>
-          <span style={{ width: 13, height: 13, background: g.color, border: '1px solid rgba(40,26,12,0.6)', borderRadius: 2 }} />
+          <span style={{ width: 13, height: 13, background: palette.groups[key as 'newEngland' | 'middle' | 'southern'], border: '1px solid rgba(40,26,12,0.6)', borderRadius: 2 }} />
           <span>{g.name}</span>
         </div>
       ))}

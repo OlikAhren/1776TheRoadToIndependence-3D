@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>1776 Map Editor</title>
+<style>
+  :root { --panel: #f2e6c8; --ink: #2c1b18; --line: #6b5334; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #20242a; color: var(--ink); font: 14px/1.4 Georgia, serif; display: flex; height: 100vh; }
+  #side { width: 320px; flex: 0 0 320px; background: var(--panel); padding: 14px; overflow: auto; border-right: 3px solid var(--line); }
+  h1 { font-size: 18px; margin: 0 0 2px; }
+  .sub { font-size: 11px; opacity: 0.75; margin-bottom: 10px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tab { flex: 1; text-align: center; padding: 7px; background: #e3d2ac; border: 1px solid var(--line); cursor: pointer; border-radius: 4px; font-weight: bold; }
+  .tab.on { background: #cdb488; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  .row label { flex: 1; font-size: 13px; }
+  input[type=color] { width: 46px; height: 26px; border: 1px solid var(--line); background: none; }
+  input[type=range] { width: 110px; }
+  button { font: inherit; padding: 6px 10px; background: #e3d2ac; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+  button.primary { background: #b99356; font-weight: bold; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  select { font: inherit; padding: 5px; width: 100%; }
+  .hint { font-size: 11px; opacity: 0.75; margin: 8px 0; line-height: 1.5; }
+  #status { font-size: 12px; margin-top: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: #e9dcc0; min-height: 34px; }
+  #stage { flex: 1; position: relative; overflow: hidden; }
+  canvas { display: block; cursor: crosshair; }
+  .tools { position: absolute; left: 12px; top: 12px; background: rgba(242,230,200,0.95); border: 1px solid var(--line); border-radius: 5px; padding: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .tools span { font-size: 12px; }
+</style>
+</head>
+<body>
+  <div id="side">
+    <h1>1776 Map Editor</h1>
+    <div class="sub">Your scanned map is the authority. Changes are saved as git-tracked files.</div>
+    <div class="tabs"><div class="tab on" data-tab="colours">Colours</div><div class="tab" data-tab="borders">Borders</div></div>
+
+    <div id="tab-colours">
+      <div class="row"><label>New England</label><input type="color" id="c-ne" /></div>
+      <div class="row"><label>Middle Colonies</label><input type="color" id="c-mid" /></div>
+      <div class="row"><label>Southern Colonies</label><input type="color" id="c-sou" /></div>
+      <div class="row"><label>Border ink</label><input type="color" id="c-ink" /></div>
+      <div class="row"><label>Border width</label><input type="range" id="c-w" min="0.3" max="2" step="0.02" /><span id="c-wv"></span></div>
+      <button class="primary" id="save-colours">Save colours</button>
+      <div class="hint">Colours are read by the game at runtime: save, then reload the preview
+        (<a href="http://10.0.2.15:4173/" target="_blank">http://10.0.2.15:4173/</a>) and they change
+        straight away - no rebuild needed. The live site gets the new colours when you publish.</div>
+    </div>
+
+    <div id="tab-borders" style="display:none">
+      <div class="row"><label>Colony</label></div>
+      <select id="colony"></select>
+      <div class="hint" id="bstate"></div>
+      <div class="row" style="flex-wrap:wrap; gap:6px">
+        <button id="draw">Draw new outline</button>
+        <button id="edit">Move points</button>
+        <button id="undo">Undo point</button>
+        <button id="clear">Use traced outline</button>
+      </div>
+      <div class="hint">
+        <b>Draw new outline</b>: click the map to place points around the colony, then press
+        <b>Enter</b> to close it (or click the first point). <b>Move points</b>: drag the points of the
+        current outline. <b>Use traced outline</b>: throws away your drawing and goes back to the
+        outline traced from your map.<br /><br />
+        Drawing a whole outline is the way borders move: each colony's border is one closed line.
+        Corners get rounded very slightly when the map is built.
+      </div>
+      <button id="save-border">Save this outline</button>
+    </div>
+
+    <div id="status">Loading…</div>
+    <div class="row" style="margin-top:12px">
+      <button id="build">Rebuild &amp; preview</button>
+      <button id="publish">Publish to GitHub</button>
+    </div>
+    <div class="hint">Rebuild regenerates the map data and the site bundle, so you can look at it
+      in the preview. Publish commits and pushes, and the live site updates a minute or two later.</div>
+  </div>
+
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div class="tools">
+      <button id="zoom-out">&minus;</button><button id="zoom-in">+</button>
+      <button id="fit">Fit</button>
+      <span id="mode">read only</span>
+    </div>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+let st = null;                 // server state
+let sel = null;                // selected colony name
+let mode = 'read';             // read | draw | edit
+let draft = null;              // points being drawn (sheet px)
+let dragIdx = -1;
+let scale = 0.4, ox = 0, oy = 0;   // screen = (src - offset) * scale
+let img = new Image();
+let dirty = false;
+
+const DEFAULTS = { groups: { newEngland: '#8f7bb5', middle: '#6f9a63', southern: '#c98548' }, border: { color: '#2b1d12', width: 0.62 } };
+
+function status(t) { $('status').textContent = t; }
+function api(path, body) {
+  return fetch(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
+    .then((r) => r.json());
+}
+
+/* ---------- view maths ---------- */
+function crop() { return (st && st.crop) || [0, 0, 850, 1990]; }
+function fit() {
+  const c = crop(), w = c[2] - c[0], h = c[3] - c[1];
+  const box = $('stage').getBoundingClientRect();
+  scale = Math.min((box.width - 20) / w, (box.height - 20) / h);
+  ox = c[0]; oy = c[1];
+  resize();
+}
+function resize() {
+  const box = $('stage').getBoundingClientRect();
+  cv.width = box.width; cv.height = box.height;
+  draw();
+}
+function toSheet(ev) {
+  const r = cv.getBoundingClientRect();
+  const sx = (ev.clientX - r.left) / scale + ox, sy = (ev.clientY - r.top) / scale + oy;
+  return [sx, sy];
+}
+
+/* ---------- drawing ---------- */
+function draw() {
+  const c = crop();
+  ctx.fillStyle = '#1d2126'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (img.complete && img.naturalWidth) {
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, c[0], c[1], c[2] - c[0], c[3] - c[1], (c[0] - ox) * scale, (c[1] - oy) * scale, (c[2] - c[0]) * scale, (c[3] - c[1]) * scale);
+  }
+  // every colony's traced outline, faint
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(220,200,150,0.45)';
+  for (const col of st.colonies) {
+    if (!col.traced.length) continue;
+    ctx.beginPath();
+    col.traced.forEach((p, i) => { const X = (p[0] - ox) * scale, Y = (p[1] - oy) * scale; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+    ctx.closePath(); ctx.stroke();
+  }
+  // the selected colony's outline in use
+  const col = st.colonies.find((x) => x.name === sel);
+  if (col) {
+    const eff = (mode === 'draw' ? draft : (col.override || col.traced)) || [];
+    if (eff.length > 1) {
+      ctx.strokeStyle = col.override ? '#ff5a3c' : '#ffd166';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      eff.forEach((p, i) => { const X = (p[0] - ox) * scale, Y = (p[1] - oy) * scale; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+      if (mode === 'draw' && draft.length > 2) ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = ctx.strokeStyle;
+      for (const p of eff) { ctx.beginPath(); ctx.arc((p[0] - ox) * scale, (p[1] - oy) * scale, 4, 0, 7); ctx.fill(); }
+    }
+  }
+  if (mode === 'draw' && draft && draft.length) {
+    ctx.fillStyle = '#4cc9ff';
+    for (const p of draft) { ctx.beginPath(); ctx.arc((p[0] - ox) * scale, (p[1] - oy) * scale, 4, 0, 7); ctx.fill(); }
+  }
+}
+
+/* ---------- interaction ---------- */
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const before = toSheet(e);
+  const k = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  scale *= k;
+  const after = toSheet(e);
+  ox += before[0] - after[0]; oy += before[1] - after[1];
+  draw();
+}, { passive: false });
+
+let panning = false, panStart = null;
+cv.addEventListener('mousedown', (e) => {
+  if (e.shiftKey || e.button === 1) { panning = true; panStart = [e.clientX, e.clientY, ox, oy]; return; }
+  if (mode === 'edit') {
+    const col = st.colonies.find((x) => x.name === sel);
+    const eff = (col && (col.override || col.traced)) || [];
+    const [sx, sy] = toSheet(e);
+    let best = -1, bd = 14 / scale;
+    eff.forEach((p, i) => { const d = Math.hypot(p[0] - sx, p[1] - sy); if (d < bd) { bd = d; best = i; } });
+    if (best >= 0) { dragIdx = best; return; }
+  }
+  if (mode === 'draw') {
+    const [sx, sy] = toSheet(e);
+    if (draft && draft.length > 2) {
+      const f = draft[0];
+      if (Math.hypot(f[0] - sx, f[1] - sy) < 12 / scale) { closeDraft(); return; }
+    }
+    draft = draft || [];
+    draft.push([sx, sy]);
+    draw();
+  }
+});
+window.addEventListener('mousemove', (e) => {
+  if (panning) {
+    const dx = (e.clientX - panStart[0]) / scale, dy = (e.clientY - panStart[1]) / scale;
+    ox = panStart[2] - dx; oy = panStart[3] - dy; draw(); return;
+  }
+  if (dragIdx >= 0) {
+    const col = st.colonies.find((x) => x.name === sel);
+    const eff = col.override || col.traced;
+    const [sx, sy] = toSheet(e);
+    eff[dragIdx] = [sx, sy];
+    dirty = true; draw();
+  }
+});
+window.addEventListener('mouseup', () => {
+  panning = false;
+  if (dragIdx >= 0) { dragIdx = -1; saveBorder(); }
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && mode === 'draw') closeDraft();
+  if (e.key === 'Escape') { mode = 'read'; draft = null; updateMode(); }
+});
+
+function closeDraft() {
+  const pts = draft ? draft.slice() : []
+  if (pts.length < 3) { status('An outline needs at least three points.'); return; }
+  mode = 'read'; draft = null; updateMode();
+  saveBorder(pts);
+}
+function updateMode() {
+  $('mode').textContent = mode === 'draw' ? 'drawing: click to add points, Enter closes' : (mode === 'edit' ? 'moving points: drag them' : 'read only');
+  draw();
+}
+
+/* ---------- actions ---------- */
+async function saveBorder(explicit) {
+  const col = st.colonies.find((x) => x.name === sel);
+  if (!col) return;
+  const pts = explicit || (mode === 'edit' ? (col.override || col.traced) : draft) || [];
+  const r = await api('/api/overrides', { name: sel, points: pts.length ? pts : null });
+  if (r.error) { status('Error: ' + r.error); return; }
+  st.overrides = r.overrides;
+  col.override = r.overrides[sel] || null;
+  status('Saved the outline for ' + sel + '.');
+  draw(); updateColonyState();
+}
+function updateColonyState() {
+  const col = st.colonies.find((x) => x.name === sel);
+  if (!col) return;
+  $('bstate').innerHTML = col.override
+    ? 'This colony now uses <b>your drawing</b> (' + col.override.length + ' points).'
+    : 'This colony uses the outline traced from your map.';
+}
+
+$('draw').onclick = () => { mode = 'draw'; draft = []; updateMode(); status('Click around the colony to place points. Enter closes the outline.'); };
+$('edit').onclick = () => {
+  const col = st.colonies.find((x) => x.name === sel);
+  if (!col) return;
+  mode = 'edit'; draft = null;
+  if (!col.override) { status('This colony has no hand-drawn outline yet - draw one first, or drag the traced points (which would then be saved as a drawing).'); }
+  updateMode();
+};
+$('undo').onclick = () => { if (draft && draft.length) { draft.pop(); draw(); } };
+$('clear').onclick = async () => {
+  const r = await api('/api/overrides', { name: sel, points: null });
+  st.overrides = r.overrides;
+  const col = st.colonies.find((x) => x.name === sel); if (col) col.override = null;
+  status('Reverted ' + sel + ' to the traced outline.'); updateColonyState(); draw();
+};
+$('save-border').onclick = () => saveBorder();
+
+$('save-colours').onclick = async () => {
+  const r = await api('/api/palette', {
+    groups: { newEngland: $('c-ne').value, middle: $('c-mid').value, southern: $('c-sou').value },
+    border: { color: $('c-ink').value, width: parseFloat($('c-w').value) },
+  });
+  if (r.error) { status('Error: ' + r.error); return; }
+  status('Colours saved. Reload the preview to see them.');
+};
+
+$('build').onclick = async () => {
+  status('Rebuilding…');
+  const r = await api('/api/build', {});
+  status(r.error ? 'Build failed: ' + r.error : 'Built. ' + (r.summary || ''));
+};
+$('publish').onclick = async () => {
+  status('Committing and pushing…');
+  const r = await api('/api/publish', { message: 'Map edit from the map editor' });
+  status(r.error ? 'Publish failed: ' + r.error : 'Pushed to GitHub. The live site updates in a minute or two.');
+};
+
+$('zoom-in').onclick = () => { scale *= 1.3; draw(); };
+$('zoom-out').onclick = () => { scale /= 1.3; draw(); };
+$('fit').onclick = () => fit();
+
+document.querySelectorAll('.tab').forEach((t) => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach((x) => x.classList.remove('on'));
+  t.classList.add('on');
+  $('tab-colours').style.display = t.dataset.tab === 'colours' ? '' : 'none';
+  $('tab-borders').style.display = t.dataset.tab === 'borders' ? '' : 'none';
+});
+
+/* ---------- boot ---------- */
+(async function boot() {
+  st = await api('/api/state');
+  const pal = st.palette || DEFAULTS;
+  $('c-ne').value = pal.groups.newEngland; $('c-mid').value = pal.groups.middle; $('c-sou').value = pal.groups.southern;
+  $('c-ink').value = pal.border.color; $('c-w').value = pal.border.width; $('c-wv').textContent = pal.border.width;
+  $('c-w').oninput = () => { $('c-wv').textContent = $('c-w').value; };
+  const sel0 = $('colony');
+  st.colonies.forEach((c) => { const o = document.createElement('option'); o.value = c.name; o.textContent = c.name + (c.override ? '  (drawn)' : ''); sel0.appendChild(o); });
+  sel = st.colonies[0] && st.colonies[0].name;
+  sel0.onchange = () => { sel = sel0.value; mode = 'read'; draft = null; updateMode(); updateColonyState(); };
+  updateColonyState(); updateMode();
+  img.onload = () => { fit(); status('Ready.'); };
+  img.src = '/map.jpg';
+  window.addEventListener('resize', () => { resize(); });
+  resize();
+})();
+</script>
+</body>
+</html>

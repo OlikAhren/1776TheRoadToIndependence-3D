@@ -1,0 +1,11 @@
+{
+  "groups": {
+    "newEngland": "#8f7bb5",
+    "middle": "#6f9a63",
+    "southern": "#c98548"
+  },
+  "border": {
+    "color": "#2b1d12",
+    "width": 0.62
+  }
+}

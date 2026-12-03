@@ -6,9 +6,8 @@
 import * as THREE from 'three'
 import { useMemo } from 'react'
 import { COLONY_SHAPES, getMapField, heightAtXZ, toWorld, toSheet, inlandAt, offshoreAt, isLandAt, type Pt } from './terrain'
+import { usePalette } from './palette'
 
-const INK = '#2b1d12'
-const BORDER_W = 0.62
 const COAST_W = 0.72
 const LIFT = 0.75
 const STEP = 1.0 // world units between border samples
@@ -186,6 +185,7 @@ function colonyRuns(): Pt[][] {
 }
 
 export default function ColonyBorders() {
+  const palette = usePalette()
   const { borderGeo, coastGeo } = useMemo(() => {
     const mk = (lines: Pt[][], w: number) => {
       const out = { pos: [] as number[], idx: [] as number[] }
@@ -196,13 +196,13 @@ export default function ColonyBorders() {
       return g
     }
     const runs = colonyRuns()
-    return { borderGeo: mk(runs, BORDER_W), coastGeo: mk(coastlines(), COAST_W) }
-  }, [])
+    return { borderGeo: mk(runs, palette.border.width), coastGeo: mk(coastlines(), COAST_W) }
+  }, [palette])
 
   return (
     <group>
       <mesh geometry={borderGeo} renderOrder={2} frustumCulled={false}>
-        <meshBasicMaterial color={INK} side={THREE.DoubleSide} toneMapped={false} />
+        <meshBasicMaterial color={palette.border.color} side={THREE.DoubleSide} toneMapped={false} />
       </mesh>
       <mesh geometry={coastGeo} renderOrder={3} frustumCulled={false}>
         <meshBasicMaterial color="#1f140b" side={THREE.DoubleSide} toneMapped={false} />

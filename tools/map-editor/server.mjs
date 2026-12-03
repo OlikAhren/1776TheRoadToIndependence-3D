@@ -47,44 +47,37 @@ const readJson = (p, fallback) => { try { return JSON.parse(fs.readFileSync(p, '
 const writeJson = (p, v) => fs.writeFileSync(p, JSON.stringify(v, null, 2) + '\n')
 
 /**
- * Edit the overrides file as TEXT, so a colony the owner has not touched stays byte-identical
- * (clean git diffs). A colony's ring is replaced in place; a new colony is appended.
+ * Write the overrides file from its parsed contents, in a canonical shape:
+ * one block per colony, points ten to a line.
+ *
+ * The file used to be edited as text (replace one colony's block in place). That was fragile:
+ * the file had accumulated duplicate blocks from hand-measuring, JSON keeps only the LAST
+ * one, and a text edit touched the FIRST - so an edit could silently do nothing, and the
+ * text surgery could even produce invalid JSON. Parsing and re-writing keeps the file, the
+ * editor and the map generator in agreement.
  */
+function formatOverrides(obj) {
+  const parts = []
+  for (const [key, val] of Object.entries(obj)) {
+    if (key.startsWith('//') || !Array.isArray(val)) {
+      parts.push('  ' + JSON.stringify(key) + ': ' + JSON.stringify(val))
+      continue
+    }
+    const rows = []
+    for (let i = 0; i < val.length; i += 10) {
+      rows.push('    ' + val.slice(i, i + 10).map((q) => '[' + q[0] + ',' + q[1] + ']').join(','))
+    }
+    parts.push('  ' + JSON.stringify(key) + ': [\n' + rows.join(',\n') + '\n  ]')
+  }
+  return '{\n' + parts.join(',\n') + '\n}\n'
+}
+
 function writeOverrides(path, name, points) {
-  const raw = fs.existsSync(path) ? fs.readFileSync(path, 'utf8') : '{\n}\n'
-  const key = JSON.stringify(name)
-  const re = new RegExp('(?:^|\\n)(\\s*' + key.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&') + ': \\[)', 'm')
-  const m = raw.match(re)
-  if (!points) {
-    if (!m) return
-    const start = raw.indexOf(m[0]) + (m[0].startsWith('\n') ? 1 : 0)
-    const open = raw.indexOf('[', start)
-    const close = raw.indexOf('\n  ]', open)
-    if (close < 0) return
-    const end = close + '\n  ]'.length
-    let text = raw.slice(0, start) + raw.slice(end)
-    text = text.replace(/,\n(\n\})/, '$1').replace(/\n\n(\n\})/, '$1')
-    fs.writeFileSync(path, text)
-    return
-  }
-  const rows = []
-  for (let i = 0; i < points.length; i += 10) rows.push('    ' + points.slice(i, i + 10).map((q) => '[' + q[0] + ',' + q[1] + ']').join(','))
-  const block = key + ': [\n' + rows.join(',\n') + '\n  ]'
-  if (m) {
-    const start = raw.indexOf(m[0]) + (m[0].startsWith('\n') ? 1 : 0)
-    const open = raw.indexOf('[', start)
-    const close = raw.indexOf('\n  ]', open)
-    if (close < 0) return
-    const end = close + '\n  ]'.length
-    const indent = (raw.slice(start, open).match(/^\s*/) || ['  '])[0]
-    fs.writeFileSync(path, raw.slice(0, start) + indent + block + raw.slice(end))
-    return
-  }
-  // New colony: append before the closing brace.
-  const idx = raw.lastIndexOf('}')
-  const head = raw.slice(0, idx).replace(/\s*$/, '')
-  const sep = head.trimEnd().endsWith('{') ? '\n' : ',\n'
-  fs.writeFileSync(path, head + sep + '  ' + block + '\n}\n')
+  const obj = readJson(path, {})
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('the overrides file is not valid JSON')
+  if (points === null) delete obj[name]
+  else obj[name] = points
+  fs.writeFileSync(path, formatOverrides(obj))
 }
 
 function readBody(req) {

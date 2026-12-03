@@ -130,6 +130,9 @@ function toSheet(ev) {
 }
 
 /* ---------- drawing ---------- */
+// Exposed so a headless test can find a point on screen (and so the console can be inspected).
+window.__editorState = { get draft() { return draft }, get ox() { return ox }, get oy() { return oy }, get scale() { return scale }, get mode() { return mode } }
+
 function draw() {
   const c = crop();
   ctx.fillStyle = '#1d2126'; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -172,6 +175,10 @@ function draw() {
 }
 
 /* ---------- interaction ---------- */
+cv.addEventListener('dblclick', (e) => {
+  if (mode === 'draw') { e.preventDefault(); closeDraft(); }
+})
+
 cv.addEventListener('wheel', (e) => {
   e.preventDefault();
   const before = toSheet(e);
@@ -182,7 +189,7 @@ cv.addEventListener('wheel', (e) => {
   draw();
 }, { passive: false });
 
-let panning = false, panStart = null;
+let panning = false, panStart = null, lastClick = null;
 cv.addEventListener('mousedown', (e) => {
   if (e.shiftKey || e.button === 1) { panning = true; panStart = [e.clientX, e.clientY, ox, oy]; return; }
   if (mode === 'edit') {
@@ -194,10 +201,19 @@ cv.addEventListener('mousedown', (e) => {
     if (best >= 0) { dragIdx = best; return; }
   }
   if (mode === 'draw') {
+    // A double click closes the outline, so its second click must not add a point.
+    const now = Date.now()
+    if (lastClick && now - lastClick.t < 350 && Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) < 8) {
+      lastClick = { t: now, x: e.clientX, y: e.clientY }
+      return
+    }
+    lastClick = { t: now, x: e.clientX, y: e.clientY }
     const [sx, sy] = toSheet(e);
     if (draft && draft.length > 2) {
       const f = draft[0];
-      if (Math.hypot(f[0] - sx, f[1] - sy) < 12 / scale) { closeDraft(); return; }
+      // Generous target (25 screen px): the white ring around the first point is small on a
+      // zoomed-out map, so a near miss used to add a point instead of closing the outline.
+      if (Math.hypot(f[0] - sx, f[1] - sy) < 25 / scale) { closeDraft(); return; }
     }
     draft = draft || [];
     draft.push([sx, sy]);
@@ -224,13 +240,21 @@ window.addEventListener('mouseup', () => {
 window.addEventListener('keydown', (e) => {
   // While drawing, Enter closes the outline. preventDefault stops a focused button from
   // re-firing on Enter (which used to wipe the draft).
-  if (e.key === 'Enter' && mode === 'draw') { e.preventDefault(); closeDraft(); return; }
+  if (e.key === 'Enter' && mode === 'draw') {
+    e.preventDefault()
+    e.stopPropagation()
+    closeDraft()
+    return
+  }
   if (e.key === 'Escape') { mode = 'read'; draft = null; updateMode(); status('Drawing cancelled.'); }
 });
 
 function closeDraft() {
   const pts = draft ? draft.slice() : []
-  if (pts.length < 3) { status('An outline needs at least three points - you have ' + pts.length + '.'); return; }
+  if (pts.length < 3) {
+    status('Cannot close yet: an outline needs at least three points, you have ' + pts.length + '. Keep clicking, then press Enter.')
+    return
+  }
   mode = 'read'; draft = null; updateMode();
   saveBorder(pts);
 }

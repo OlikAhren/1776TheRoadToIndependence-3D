@@ -7,17 +7,18 @@ import { useFrame } from '@react-three/fiber'
 import { heightAtXZ, toWorld } from './terrain'
 
 const BIRD_SCALE = 0.8625 // 50% bigger than the half-size birds
-const PER_FLOCK = 7
+const PER_FLOCK = 35
+const HOME_COLS = 10, HOME_ROWS = 7
 
-/** Home points for the flock: two evenly spread rows across the sheet. */
+/** Home points for the flock: an even grid over the whole sheet, with a little jitter. */
 function makeHomes(): [number, number][] {
   const out: [number, number][] = []
   const rand = mulberry32(17760704)
-  for (let row = 0; row < 2; row++) {
-    const v = row === 0 ? 0.32 : 0.62
-    for (let i = 0; i < PER_FLOCK; i++) {
-      const u = 0.30 + (i / (PER_FLOCK - 1)) * 0.50 + (rand() - 0.5) * 0.03
-      out.push([u, v + (rand() - 0.5) * 0.06])
+  for (let row = 0; row < HOME_ROWS; row++) {
+    const v = 0.12 + (row / (HOME_ROWS - 1)) * 0.80
+    for (let col = 0; col < HOME_COLS; col++) {
+      const u = 0.06 + (col / (HOME_COLS - 1)) * 0.92
+      out.push([u + (rand() - 0.5) * 0.03, v + (rand() - 0.5) * 0.04])
     }
   }
   return out
@@ -93,7 +94,7 @@ function makeBirds(homes: [number, number][], seed: number): Bird[] {
     const [x, z] = toWorld(u, v)
     return {
       x, z,
-      radius: 12 + rand() * 22,
+      radius: 9 + rand() * 15,
       speed: 0.05 + rand() * 0.05,
       phase: rand() * Math.PI * 2,
       height: 14 + rand() * 10,

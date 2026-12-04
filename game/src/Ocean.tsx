@@ -44,12 +44,10 @@ const fragmentShader = /* glsl */`
   varying vec2 vUv;
   varying vec3 vWorld;
 
-  // Swell height: six travelling sines in different directions (cheap: no texture reads).
+  // Swell height: four travelling sines in different directions (cheap: no texture reads).
   float wave(vec2 p, float t) {
     return sin(p.x * 0.9 + t * 0.9) * 0.5 + sin(p.y * 1.3 - t * 0.7) * 0.4
-         + sin((p.x + p.y) * 0.55 + t * 0.5) * 0.3 + sin((p.x - p.y * 0.7) * 1.9 - t * 1.3) * 0.18
-         + sin((p.x * 0.37 - p.y * 0.91) * 3.1 + t * 1.7) * 0.11
-         + sin((p.x * 1.73 + p.y * 0.47) * 5.3 - t * 2.1) * 0.06;
+         + sin((p.x + p.y) * 0.55 + t * 0.5) * 0.3 + sin((p.x - p.y * 0.7) * 1.9 - t * 1.3) * 0.18;
   }
   // Its analytic gradient (d/dx, d/dy), so the surface normal costs no extra wave evaluations.
   vec2 waveGrad(vec2 p, float t) {
@@ -57,9 +55,7 @@ const fragmentShader = /* glsl */`
     float b = cos(p.y * 1.3 - t * 0.7) * 0.52;
     float c = cos((p.x + p.y) * 0.55 + t * 0.5) * 0.165;
     float d = cos((p.x - p.y * 0.7) * 1.9 - t * 1.3) * 0.342;
-    float e = cos((p.x * 0.37 - p.y * 0.91) * 3.1 + t * 1.7) * 0.341;
-    float f = cos((p.x * 1.73 + p.y * 0.47) * 5.3 - t * 2.1) * 0.318;
-    return vec2(a + c + d + e * 0.37 + f * 1.73, b + c - d * 0.7 - e * 0.91 + f * 0.47);
+    return vec2(a + c + d, b + c - d * 0.7);
   }
 
   // Cheap value noise + 2-octave fbm (no textures): used to warp the swell so it never tiles.
@@ -94,19 +90,9 @@ const fragmentShader = /* glsl */`
     vec2 q = vWorld.xz * 0.9;
     vec2 warp = vec2(fbm2(vWorld.xz * 0.021 + uTime * 0.02), fbm2(vWorld.xz * 0.021 + 31.7 - uTime * 0.015)) - 0.5;
     vec2 wp = q + warp * 9.0;
-    float amp = 1.15 + 0.55 * fbm2(vWorld.xz * 0.012 + 5.0);
+    float amp = 1.1 + 0.35 * fbm2(vWorld.xz * 0.012 + 5.0);
     float w = wave(wp, uTime) * amp;
     vec2 g = waveGrad(wp, uTime) * amp;
-    // Random chop on top of the swell: the gradient of a moving noise field, so the surface
-    // breaks up into little irregular heights instead of reading as smooth bands.
-    float ce = 0.6;
-    vec2 cp = vWorld.xz * 0.55 + vec2(uTime * 0.25, -uTime * 0.17);
-    float c0 = vnoise(cp);
-    vec2 chopG = vec2(vnoise(cp + vec2(ce, 0.0)) - c0, vnoise(cp + vec2(0.0, ce)) - c0) / ce;
-    g += chopG * 0.12;
-    // A finer noise lifts and dips the water a little, so the height varies at random.
-    float f0 = vnoise(vWorld.xz * 1.7 + vec2(-uTime * 0.4, uTime * 0.31));
-    w += (c0 - 0.5) * 0.22 + (f0 - 0.5) * 0.12;
     // Fine, fast texture rather than wide bands: a low-frequency modulation here
     // turns every shoreline into a striped ribbon.
     float foam = smoothstep(0.34, 0.72, land) * (0.9 + 0.1 * sin(uTime * 2.4 + vWorld.x * 5.0 + vWorld.z * 4.0));
@@ -134,7 +120,7 @@ const fragmentShader = /* glsl */`
 
     // Sun glint on the swell.
     // Surface normal from the swell gradient (strong tilt = visibly wavy), lit by the sun.
-    vec3 n = normalize(vec3(-g.x * 0.52, 1.0, -g.y * 0.52));
+    vec3 n = normalize(vec3(-g.x * 0.46, 1.0, -g.y * 0.46));
     float spec = pow(max(dot(reflect(-uSunDir, n), normalize(cameraPosition - vWorld)), 0.0), 36.0);
     color += vec3(1.0, 0.93, 0.78) * spec * 0.85 * (1.0 - depth * 0.3);
     // Crests lighter, troughs darker, so the swell reads even away from the glint.

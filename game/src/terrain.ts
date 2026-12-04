@@ -11,7 +11,7 @@
 import { COLONIES, RIDGE, MAP_W, MAP_D, GULF_WEST_RING } from './mapGeometry'
 
 /** Bump when the land mask artwork changes, so browsers fetch the new coastline. */
-export const LANDMASK_VERSION = '4'
+export const LANDMASK_VERSION = '5'
 
 export { MAP_W, MAP_D }
 

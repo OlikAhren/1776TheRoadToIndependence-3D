@@ -9,15 +9,16 @@ import { territoryWords, clearOfTerritory } from './territory'
 
 export const MOUNTAIN_COUNT = 240
 /** The western range: a second rocky chain out on the far side of the continent. */
-export const WEST_MOUNTAIN_COUNT = 170
+export const WEST_MOUNTAIN_COUNT = 210
 /**
  * The crest of the western range, in sheet space: a north-south chain well west of the
- * "British Territory" lettering, with a slow wander so it is not a ruled line.
+ * "British Territory" lettering, with a slow wander so it is not a ruled line. It runs from the
+ * far north of the map down to the Mexican coast.
  */
 export const WEST_RIDGE: [number, number][] = (() => {
   const pts: [number, number][] = []
-  for (let i = 0; i <= 14; i++) {
-    const v = -0.18 + (i / 14) * 1.0
+  for (let i = 0; i <= 18; i++) {
+    const v = -0.19 + (i / 18) * 1.06
     const u = -0.52 + 0.07 * Math.sin(v * 7.3 + 0.8) + 0.035 * Math.sin(v * 15.1 + 1.7)
     pts.push([u, v])
   }

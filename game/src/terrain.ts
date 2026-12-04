@@ -455,17 +455,19 @@ function computeHeights(f: MapField): Float32Array {
       const pacD = (u - pacificU(v)) * MAP_W // world units east of the Pacific coast
       if (u > 1 || (u >= 0 && sampleBilinear(landF, f.W, f.H, u, v) <= 0.5)) { heights[j * nx + i] = SEA_FLOOR; continue }
       if (v < 0 && u >= 0.1) { heights[j * nx + i] = SEA_FLOOR; continue } // the North Atlantic
-      // West of the sheet the land runs out to the best-guess Pacific coast. In the Gulf latitudes
-      // (south of the Texas coast) there is no land west of the sheet at all: that corner is open
-      // Gulf water, not a block of land.
-      if (u < 0 && !(v < 0.845 && pacD > 0)) { heights[j * nx + i] = SEA_FLOOR; continue }
+      // West of the sheet the land runs out to the best-guess Pacific coast; in the Gulf latitudes it
+      // is Mexico itself, whose real coast (the ring) runs down to the bottom-left corner. The two
+      // rules overlap in a band so the join is a coast, never a straight seam.
+      const pacLand = pacD > 0
+      const landWest = (v < 1.02 && pacLand) || (v > 0.80 && inRing)
+      if (u < 0 && !landWest) { heights[j * nx + i] = SEA_FLOOR; continue }
       // Distance inland: the sampled value, plus (for west of the sheet) the distance past the edge,
       // so the plateau eases in smoothly across the sheet's west edge instead of stepping.
       const d = u < 0
         ? Math.min(
             Math.max(sampleBilinear(f.inland, f.W, f.H, 0, v), 0) + -u * MAP_W + SHORE_EASE * 0.5,
-            inRing ? GULF_COAST_DIST(x, z) : Infinity,
-            Math.max(0, pacD),
+            v > 0.80 && inRing ? GULF_COAST_DIST(x, z) : Infinity,
+            v < 1.02 ? Math.max(0, pacD) : Infinity,
             v < 0 ? -v * MAP_D + SHORE_EASE * 0.5 : Infinity,
           )
         : sampleBilinear(f.inland, f.W, f.H, u, v)

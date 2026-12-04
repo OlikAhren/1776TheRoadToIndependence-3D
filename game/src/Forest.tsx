@@ -98,6 +98,8 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
       tries++
       // Candidates over the whole sheet and the land west of it; the zone tests decide what is kept.
       const u = -1.35 + rand() * 2.35, v = rand()
+      // Nothing grows west of the western range: beyond the mountains the country is open.
+      if (u < -0.66) continue
       if (!isLandAt(u, v)) continue // also excludes the lakes and the sea
       if (u > 1 || (u < 0 && v > 0.8)) continue
       { const [bx, bz] = toWorld(u, v); if (inBritRibbon(bx, bz)) continue } // keep the BRITISH TERRITORY lettering clear

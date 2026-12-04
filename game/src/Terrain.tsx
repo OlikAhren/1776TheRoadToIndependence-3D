@@ -31,8 +31,8 @@ export default function Terrain() {
     const dryPatch = new THREE.Color('#b7ab7c') // dry-grass patches
     const mossPatch = new THREE.Color('#7f9068') // darker meadow patches
     const sand = new THREE.Color('#ead9b0')
-    const snow = new THREE.Color('#eef3f7') // winter white in the far north
-    const snowBright = new THREE.Color('#fdfeff') // the top of the map is bright, clean white
+    const snow = new THREE.Color('#f2f7fb') // winter white in the far north
+    const snowBright = new THREE.Color('#ffffff') // the top of the map is bright, clean white
     const floor = new THREE.Color('#2f4658') // sea floor: deep blue-grey
     const c = new THREE.Color()
 
@@ -71,12 +71,12 @@ export default function Terrain() {
           // Snow: everything north of the Great Lakes, right across to the western edge of the map.
           // The snow line wanders with three different scales of noise, so the edge of the snow is
           // broken and random rather than a ruled line.
-          const snowBand = Math.min(1, Math.max(0, (0.34 - v) / 0.16))
+          const snowBand = Math.min(1, Math.max(0, (0.40 - v) / 0.18))
           const snowAmt = snowBand * Math.min(1.2, Math.max(0, 0.55 + 0.75 * n1 + 0.9 * n2 + 0.6 * n3))
           if (snowAmt > 0) {
             // The further north, the brighter and cleaner the snow.
-            const bright = Math.min(1, Math.max(0, (0.30 - v) / 0.18))
-            out.lerp(snow.clone().lerp(snowBright, bright), Math.min(0.92, snowAmt * 0.95))
+            const bright = Math.min(1, Math.max(0, (0.30 - v) / 0.16))
+            out.lerp(snow.clone().lerp(snowBright, bright), Math.min(0.95, snowAmt * 0.98))
           }
         }
         const offSheet = u < 0 || u > 1 || v < 0 || v > 1

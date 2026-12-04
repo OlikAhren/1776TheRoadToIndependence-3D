@@ -455,9 +455,10 @@ function computeHeights(f: MapField): Float32Array {
       const pacD = (u - pacificU(v)) * MAP_W // world units east of the Pacific coast
       if (u > 1 || (u >= 0 && sampleBilinear(landF, f.W, f.H, u, v) <= 0.5)) { heights[j * nx + i] = SEA_FLOOR; continue }
       if (v < 0 && u >= 0.1) { heights[j * nx + i] = SEA_FLOOR; continue } // the North Atlantic
-      // West of the sheet: in the Gulf latitudes the land ends on the real Mexican coast (the ring);
-      // further north it ends on the best-guess Pacific coast, so the continent has a natural edge.
-      if (u < 0 && !(v >= 0.845 ? inRing : pacD > 0)) { heights[j * nx + i] = SEA_FLOOR; continue }
+      // West of the sheet the land runs out to the best-guess Pacific coast. In the Gulf latitudes
+      // (south of the Texas coast) there is no land west of the sheet at all: that corner is open
+      // Gulf water, not a block of land.
+      if (u < 0 && !(v < 0.845 && pacD > 0)) { heights[j * nx + i] = SEA_FLOOR; continue }
       // Distance inland: the sampled value, plus (for west of the sheet) the distance past the edge,
       // so the plateau eases in smoothly across the sheet's west edge instead of stepping.
       const d = u < 0

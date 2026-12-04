@@ -33,7 +33,7 @@
   <div id="side">
     <h1>1776 Map Editor</h1>
     <div class="sub">Your scanned map is the authority. Changes are saved as git-tracked files.</div>
-    <div class="tabs"><div class="tab on" data-tab="colours">Colours</div><div class="tab" data-tab="borders">Borders</div></div>
+    <div class="tabs"><div class="tab on" data-tab="colours">Colours</div><div class="tab" data-tab="borders">Borders</div><div class="tab" data-tab="coast">Coastline</div></div>
 
     <div id="tab-colours">
       <div class="row"><label>New England</label><input type="color" id="c-ne" /></div>
@@ -45,6 +45,32 @@
       <div class="hint">Colours are read by the game at runtime: save, then reload the preview
         (<a href="http://10.0.2.15:4173/" target="_blank">http://10.0.2.15:4173/</a>) and they change
         straight away - no rebuild needed. The live site gets the new colours when you publish.</div>
+    </div>
+
+    <div id="tab-coast" style="display:none">
+      <div class="row"><label>Sea is</label><select id="c-side">
+        <option value="below">below the line (Gulf coast)</option>
+        <option value="above">above the line</option>
+      </select></div>
+      <div class="row"><label>Blend the ends</label><input type="checkbox" id="c-blend" checked /></div>
+      <div class="hint" id="cstate">Draw the new coastline on the map: click to place points, Enter or "Close" to finish, then "Save coastline".</div>
+      <div class="row">
+        <button id="coast-draw">Draw coastline</button>
+        <button id="coast-close">Close</button>
+        <button id="coast-undo">Undo point</button>
+        <button id="coast-clear">Clear</button>
+      </div>
+      <div class="row"><button class="primary" id="coast-save">Save coastline</button></div>
+      <div class="row" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+        <div class="hint">The western edge (off the left of the sheet) is a separate curve:</div>
+        <div class="row">
+          <button id="west-draw">Draw west coast</button>
+          <button id="west-close">Close</button>
+          <button id="west-undo">Undo point</button>
+          <button id="west-clear">Clear</button>
+        </div>
+        <div class="row"><button class="primary" id="west-save">Save west coast</button></div>
+      </div>
     </div>
 
     <div id="tab-borders" style="display:none">
@@ -174,6 +200,22 @@ function draw() {
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc((f[0] - ox) * scale, (f[1] - oy) * scale, 9, 0, 7); ctx.stroke();
   }
+  // The sea, from the land mask, and any coastline being drawn.
+  const ov = maskOverlay(coastPreview || maskCanvasReady());
+  if (ov) {
+    ctx.globalAlpha = coastPreview ? 0.75 : 0.45;
+    ctx.drawImage(ov, c[0], c[1], c[2] - c[0], c[3] - c[1], (c[0] - ox) * scale, (c[1] - oy) * scale, (c[2] - c[0]) * scale, (c[3] - c[1]) * scale);
+    ctx.globalAlpha = 1;
+  }
+  const cd = coastMode === 'coast' ? coastDraft : (coastMode === 'west' ? westDraft : null);
+  if (cd && cd.length > 1) {
+    ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    cd.forEach((p, i) => { const X = (p[0] - ox) * scale, Y = (p[1] - oy) * scale; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+    ctx.stroke();
+    ctx.fillStyle = '#ff4d4d';
+    for (const p of cd) { ctx.beginPath(); ctx.arc((p[0] - ox) * scale, (p[1] - oy) * scale, 5, 0, 7); ctx.fill(); }
+  }
 }
 
 /* ---------- interaction ---------- */
@@ -201,6 +243,12 @@ cv.addEventListener('mousedown', (e) => {
     let best = -1, bd = 14 / scale;
     eff.forEach((p, i) => { const d = Math.hypot(p[0] - sx, p[1] - sy); if (d < bd) { bd = d; best = i; } });
     if (best >= 0) { dragIdx = best; return; }
+  }
+  if (coastActive()) {
+    const [sx, sy] = toSheet(e);
+    (coastMode === 'coast' ? coastDraft : westDraft).push([sx, sy]);
+    if (coastMode === 'coast') previewCoast(); else draw();
+    return;
   }
   if (mode === 'draw') {
     // A double click closes the outline, so its second click must not add a point.
@@ -248,6 +296,11 @@ window.addEventListener('mouseup', () => {
 window.addEventListener('keydown', (e) => {
   // While drawing, Enter closes the outline. preventDefault stops a focused button from
   // re-firing on Enter (which used to wipe the draft).
+  if (e.key === 'Enter' && coastActive()) {
+    e.preventDefault(); e.stopPropagation();
+    if (coastMode === 'coast') $('coast-close').click(); else $('west-close').click();
+    return;
+  }
   if (e.key === 'Enter' && mode === 'draw') {
     e.preventDefault()
     e.stopPropagation()
@@ -352,7 +405,149 @@ document.querySelectorAll('.tab').forEach((t) => t.onclick = () => {
   t.classList.add('on');
   $('tab-colours').style.display = t.dataset.tab === 'colours' ? '' : 'none';
   $('tab-borders').style.display = t.dataset.tab === 'borders' ? '' : 'none';
+  $('tab-coast').style.display = t.dataset.tab === 'coast' ? '' : 'none';
 });
+
+/* ---------- coastline drawing ---------- */
+// The owner draws the new land/sea boundary directly on the map. The browser does the pixel work
+// (it can cut the mask) and the server only stores the result.
+const maskImg = new Image();
+maskImg.src = '/mask.png?v=' + Date.now();
+let coastDraft = null, westDraft = null, coastMode = null;   // 'coast' | 'west' | null
+let maskCanvas = null, maskCtx = null;
+
+function coastActive() { return coastMode !== null; }
+
+function maskCanvasReady() {
+  if (maskCanvas || !maskImg.complete || !maskImg.naturalWidth) return maskCanvas;
+  maskCanvas = document.createElement('canvas');
+  maskCanvas.width = maskImg.naturalWidth; maskCanvas.height = maskImg.naturalHeight;
+  maskCtx = maskCanvas.getContext('2d');
+  maskCtx.drawImage(maskImg, 0, 0);
+  return maskCanvas;
+}
+
+// One y per column from the drawn points, lightly smoothed.
+function lineColumns(pts) {
+  if (!pts || pts.length < 2) return null;
+  const xs = pts.map(p => p[0]).sort((a, b) => a - b);
+  const byX = new Map();
+  for (const p of pts) { const x = Math.round(p[0]); byX.set(x, (byX.get(x) || 0) / 1 + p[1]); }
+  const cols = new Map();
+  for (const [x, y] of byX) cols.set(x, y);
+  const keys = [...cols.keys()].sort((a, b) => a - b);
+  // Fill the gaps by interpolation.
+  for (let i = 1; i < keys.length; i++) {
+    const x0 = keys[i - 1], x1 = keys[i];
+    for (let x = x0 + 1; x < x1; x++) {
+      const t = (x - x0) / Math.max(1, x1 - x0);
+      cols.set(x, cols.get(x0) + (cols.get(x1) - cols.get(x0)) * t);
+    }
+  }
+  // Smooth a little so a hand-drawn wobble does not become a jagged coast.
+  const out = new Map();
+  const all = [...cols.keys()].sort((a, b) => a - b);
+  for (const x of all) {
+    let sum = 0, n = 0;
+    for (let dx = -4; dx <= 4; dx++) { if (cols.has(x + dx)) { sum += cols.get(x + dx); n++; } }
+    out.set(x, sum / n);
+  }
+  return out;
+}
+
+// Cut the mask along the line: water below (default) or above it.
+function cutMask(pts, waterBelow, blend) {
+  const cvv = maskCanvasReady();
+  if (!cvv) return null;
+  const cols = lineColumns(pts);
+  if (!cols) return null;
+  const W = cvv.width, H = cvv.height;
+  const imgData = maskCtx.getImageData(0, 0, W, H);
+  const d = imgData.data;
+  const keys = [...cols.keys()].sort((a, b) => a - b);
+  const x0 = keys[0], x1 = keys[keys.length - 1];
+  const BLEND = blend ? 24 : 0;
+  for (let x = Math.max(0, x0 - BLEND); x <= Math.min(W - 1, x1 + BLEND); x++) {
+    let y;
+    if (cols.has(x)) y = cols.get(x);
+    else {
+      // Outside the drawn span: blend back to the mask's own edge.
+      const edge = edgeOfColumn(d, W, H, x);
+      const near = x < x0 ? x0 : x1;
+      const t = Math.min(1, Math.abs(x - near) / Math.max(1, BLEND));
+      y = cols.get(near) + (edge - cols.get(near)) * t;
+    }
+    const yi = Math.round(y);
+    for (let yy = 0; yy < H; yy++) {
+      const i = (yy * W + x) * 4;
+      const isSea = waterBelow ? yy > yi : yy < yi;
+      const v = isSea ? 0 : d[i];
+      d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+    }
+  }
+  maskCtx.putImageData(imgData, 0, 0);
+  return cvv;
+}
+
+// The mask's own land/sea edge in a column (the southernmost land pixel).
+function edgeOfColumn(d, W, H, x) {
+  for (let y = H - 1; y >= 0; y--) {
+    const i = (y * W + x) * 4;
+    if (d[i] > 127) return y;
+  }
+  return H - 1;
+}
+
+$('coast-draw').onclick = () => { coastMode = 'coast'; coastDraft = []; status('Click to place coastline points (Enter or Close to finish).'); draw(); };
+$('coast-close').onclick = () => { if ((coastDraft || []).length >= 2) { coastMode = null; previewCoast(); status('Coastline drawn - press "Save coastline" to keep it.'); } else status('Click on the map to place at least two points first.'); };
+$('coast-undo').onclick = () => { if (coastDraft && coastDraft.length) { coastDraft.pop(); draw(); } };
+$('coast-clear').onclick = () => { coastDraft = null; previewCoast(); status('Cleared.'); };
+$('west-draw').onclick = () => { coastMode = 'west'; westDraft = []; status('Click to place the western coastline points (north to south).'); draw(); };
+$('west-close').onclick = () => { if ((westDraft || []).length >= 2) { coastMode = null; status('West coast drawn - press "Save west coast" to keep it.'); draw(); } else status('Click on the map to place at least two points first.'); };
+$('west-undo').onclick = () => { if (westDraft && westDraft.length) { westDraft.pop(); draw(); } };
+$('west-clear').onclick = () => { westDraft = null; draw(); status('Cleared.'); };
+
+$('coast-save').onclick = async () => {
+  if (!coastDraft || coastDraft.length < 2) { status('Draw the coastline first.'); return; }
+  const cvv = cutMask(coastDraft, $('c-side').value === 'below', $('c-blend').checked);
+  if (!cvv) { status('The mask is still loading - try again in a moment.'); return; }
+  const r = await api('/api/coastline', { png: cvv.toDataURL('image/png') });
+  if (r.error) { status('Error: ' + r.error); return; }
+  status('Coastline saved (mask ' + r.bytes + ' bytes). Rebuild or press Publish to send it out.');
+  maskImg.src = '/mask.png?v=' + Date.now();
+};
+$('west-save').onclick = async () => {
+  if (!westDraft || westDraft.length < 2) { status('Draw the west coast first.'); return; }
+  const r = await api('/api/west-coast', { points: westDraft });
+  if (r.error) { status('Error: ' + r.error); return; }
+  status('West coast saved (' + r.points + ' points). Rebuild or press Publish to send it out.');
+};
+
+// Show the cut on the map before it is saved.
+function previewCoast() {
+  if (coastDraft && coastDraft.length >= 2) {
+    const cvv = cutMask(coastDraft, $('c-side').value === 'below', $('c-blend').checked);
+    if (cvv) coastPreview = cvv;
+  } else coastPreview = null;
+  draw();
+}
+let coastPreview = null;
+
+// The mask drawn as a translucent blue sea over the map.
+function maskOverlay(canvas) {
+  if (!canvas) return null;
+  const out = document.createElement('canvas');
+  out.width = canvas.width; out.height = canvas.height;
+  const o = out.getContext('2d');
+  const src = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  const d = src.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i] < 127) { d[i] = 40; d[i + 1] = 110; d[i + 2] = 175; d[i + 3] = 140; }
+    else { d[i + 3] = 0; }
+  }
+  o.putImageData(src, 0, 0);
+  return out;
+}
 
 /* ---------- boot ---------- */
 (async function boot() {

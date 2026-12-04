@@ -57,3 +57,21 @@ the map.
 
 Everything the editor writes is plain git-tracked text, so every change shows up as a normal
 commit and can be reviewed or undone.
+
+## Coastline editing
+
+The **Coastline** tab draws the land/sea boundary itself (the Gulf coast, the western edge):
+
+- The sea from `game/public/landmask.png` is shown as a translucent blue overlay.
+- **Draw coastline** then click along the new shoreline; press Enter or **Close** when done.
+  A live preview shows the cut before anything is written.
+- **Sea is below/above the line** chooses which side becomes water (below for the Gulf coast).
+- **Blend the ends** eases the new line back into the existing coastline at both ends.
+- **Save coastline** writes the new mask to `game/public/landmask.png` (and `game/dist/`) and the
+  preview picks it up on the next reload; **Publish to GitHub** sends it out.
+- **Draw west coast** edits the off-sheet western edge: those points become the closing edge of
+  the Gulf coast ring in `game/src/mapGeometry.ts`, so the land's left border can be curved
+  instead of a straight line.
+
+Nothing is written until a Save button is pressed, and a coastline that crosses Florida or
+Georgia can be checked against the preview before it is saved.

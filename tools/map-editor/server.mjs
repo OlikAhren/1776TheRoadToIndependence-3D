@@ -27,6 +27,8 @@ const P = {
   overrides: path.join(ROOT, 'tools', 'reference', 'ne-overrides.json'),
   palette: path.join(ROOT, 'game', 'public', 'palette.json'),
   emitter: path.join(ROOT, 'tools', 'emit-1776-map.mjs'),
+  mask: path.join(ROOT, 'game', 'public', 'landmask.png'),
+  geometry: path.join(ROOT, 'game', 'src', 'mapGeometry.ts'),
   game: path.join(ROOT, 'game'),
 }
 const PORT = Number(process.env.MAP_EDITOR_PORT || 5177)
@@ -124,6 +126,50 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, fs.readFileSync(P.map), 'image/jpeg')
     }
     if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, state())
+
+    // The land mask (the land/sea boundary) as a PNG, so the editor can draw over the coastline.
+    if (req.method === 'GET' && url.pathname === '/mask.png') {
+      if (!fs.existsSync(P.mask)) return send(res, 404, 'mask missing', 'text/plain')
+      return send(res, 200, fs.readFileSync(P.mask), 'image/png')
+    }
+
+    // The owner drew a new coastline; the browser did the pixel work and sends the finished mask.
+    if (req.method === 'POST' && url.pathname === '/api/coastline') {
+      const body = await readBody(req)
+      const data = String(body.png || '')
+      const m = data.match(/^data:image\/png;base64,(.+)$/)
+      if (!m) return json(res, 400, { error: 'expected a PNG data url' })
+      const bytes = Buffer.from(m[1], 'base64')
+      if (bytes.length < 1000) return json(res, 400, { error: 'the PNG looks empty' })
+      fs.writeFileSync(P.mask, bytes)
+      // Keep the built site in step so the preview shows it without a rebuild.
+      const built = path.join(P.game, 'dist', 'landmask.png')
+      if (fs.existsSync(path.dirname(built))) fs.writeFileSync(built, bytes)
+      console.log('[coastline] mask updated (' + bytes.length + ' bytes) at ' + new Date().toISOString())
+      return json(res, 200, { ok: true, bytes: bytes.length })
+    }
+
+    // The western (off-sheet) coastline: a polyline that becomes the ring's closing edge.
+    if (req.method === 'POST' && url.pathname === '/api/west-coast') {
+      const body = await readBody(req)
+      const pts = (body.points || []).map((p) => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000])
+      if (pts.length < 2) return json(res, 400, { error: 'the western coast needs at least two points' })
+      let src = fs.readFileSync(P.geometry, 'utf8')
+      const m = src.match(/export const GULF_WEST_RING[^=]*=\s*\[([\s\S]*?)\]\s*\n/)
+      if (!m) return json(res, 500, { error: 'could not find GULF_WEST_RING in mapGeometry.ts' })
+      const bodyTxt = m[1]
+      // The ring is: [0,0], the Gulf coast, then the western closing edge back to [0,0].
+      // Replace everything after the coast curve (the last closing vertices) with the new edge.
+      const coastEnd = bodyTxt.lastIndexOf('],[')
+      if (coastEnd < 0) return json(res, 500, { error: 'unexpected ring shape' })
+      const coastPart = bodyTxt.slice(0, coastEnd + 1)
+      const edge = pts.map((p) => '[' + p[0] + ',' + p[1] + ']').join(',')
+      const next = coastPart + ',' + edge + ',[0,0]]'
+      src = src.replace(m[0], 'export const GULF_WEST_RING: [number, number][] = [' + next)
+      fs.writeFileSync(P.geometry, src)
+      console.log('[west-coast] ring updated with ' + pts.length + ' points at ' + new Date().toISOString())
+      return json(res, 200, { ok: true, points: pts.length })
+    }
 
     if (req.method === 'POST' && url.pathname === '/api/palette') {
       const body = await readBody(req)

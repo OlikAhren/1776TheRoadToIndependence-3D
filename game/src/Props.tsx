@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { COLONIES } from './mapGeometry'
 import { toWorld, toSheet, heightAtXZ, isLandAt, inlandAt, offshoreAt, colonyIndexAt, mulberry32, WATER_Y } from './terrain'
 import { britRibbon, inBritRibbon } from './britRibbon'
+import { territoryWords, clearOfTerritory } from './territory'
 
 type Part = { geo: THREE.BufferGeometry; mat: number }
 function mergePerMaterial(parts: Part[], nMats: number): THREE.BufferGeometry[] {
@@ -124,10 +125,13 @@ function frontierSpots() {
   const R = britRibbon()
   const natives: [number, number, number][] = [], buffalo: [number, number, number][] = []
   const all: [number, number, number][] = []
+  // The territory lettering is kept clear: nobody stands on the words.
+  const territory = territoryWords()
   const okAt = (x: number, z: number, d: number) => {
     const [u, v] = toSheet(x, z)
     if (u < -0.6 || v < 0.05 || v > 0.84 || colonyIndexAt(u, v) >= 0) return false
     if (u >= 0 && (!isLandAt(u, v) || inlandAt(u, v) < 8)) return false
+    if (!clearOfTerritory(x, z, territory, 8)) return false
     return all.every(([px, , pz]) => Math.hypot(px - x, pz - z) > d)
   }
   const put = (list: [number, number, number][], x: number, z: number) => { const r: [number, number, number] = [x, rand() * Math.PI * 2, z]; list.push(r); all.push(r) }

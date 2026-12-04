@@ -152,7 +152,7 @@ export default function MapLabels() {
     // "French Territory" / "Spanish Territory": larger, darker ink flat on the land, each with its
     // flag standing just above it (the shared territory module owns both positions).
     const terr = territoryWords().map((w) => {
-      const t = inkTexture(w.text, w.px, 4, '#2b1d12', 0.7, true)
+      const t = inkTextureLines(w.lines, w.px, 4, '#2b1d12', 0.7, true)
       return { tex: t.tex, width: w.width, height: w.height, pos: [w.x, heightAtXZ(w.x, w.z) + 0.5, w.z] as [number, number, number] }
     })
     return {

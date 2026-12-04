@@ -11,9 +11,9 @@ export interface FlagAnchor { x: number; z: number }
 
 export interface TerritoryWord {
   key: 'french' | 'spanish'
-  text: string
+  lines: string[] // centred lines of lettering
   px: number // canvas font size of the lettering
-  height: number // world height of the lettering on the ground
+  height: number // world height of the whole block on the ground
   width: number // world width of the lettering
   aspect: number // texture width / height
   x: number // centre of the word rectangle (world)
@@ -38,7 +38,7 @@ export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanis
   const bz = R.cz + R.nz * (R.half + 5) - R.dz * R.len * 0.32
   // French: Gulf coast north of the "Gulf of Mexico" label (a touch north of the water's edge,
   // so the words below the flag still have solid ground under them).
-  const [fu, fv] = landNear(GULF_OF_MEXICO_LABEL.u - 0.04, 0.82, 0, -1)
+  const [fu, fv] = landNear(GULF_OF_MEXICO_LABEL.u - 0.04, 0.79, 0, -1)
   const [fx, fz] = toWorld(fu, fv)
   // Spanish: middle of the Florida peninsula
   const [su, sv] = landNear(0.52, 0.89, 0, 1, 10)
@@ -46,17 +46,17 @@ export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanis
   return { british: { x: bx, z: bz }, french: { x: fx, z: fz }, spanish: { x: sx, z: sz } }
 }
 
-/** Text aspect (width / height) of a phrase in the map font, measured once in the browser. */
+/** Text aspect (width / height) of one or more lines in the map font, measured once in the browser. */
 const aspectCache = new Map<string, number>()
-export function textAspect(text: string, px: number): number {
-  const key = `${text}|${px}`
+export function textAspect(lines: string[], px: number): number {
+  const key = `${lines.join('|')}|${px}`
   const hit = aspectCache.get(key)
   if (hit !== undefined) return hit
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')!
   ctx.font = `italic bold ${px}px Georgia, "Times New Roman", serif`
-  const w = Math.ceil(ctx.measureText(text).width) + 40
-  const h = Math.ceil(px * 1.6)
+  const w = Math.ceil(Math.max(...lines.map((l) => ctx.measureText(l).width))) + 40
+  const h = Math.ceil(px * 1.35) * lines.length + 20
   const aspect = w / h
   aspectCache.set(key, aspect)
   return aspect
@@ -66,7 +66,7 @@ export function textAspect(text: string, px: number): number {
  * Largest scale (<= 1) at which a width x height rectangle centred on world (cx, cz) lies entirely on
  * land. The anchor is slid along a spiral of nearby points until one fits.
  */
-export function fitOnLand(cx: number, cz: number, w: number, h: number): { x: number; z: number; scale: number } {
+export function fitOnLand(cx: number, cz: number, w: number, h: number, minScale = 0.85): { x: number; z: number; scale: number } {
   const fits = (x: number, z: number, sc: number) => {
     for (let i = 0; i <= 8; i++) for (let j = 0; j <= 4; j++) {
       const [u, v] = toWorld(x + (i / 4 - 1) * (w * sc) / 2, z + (j / 2 - 1) * (h * sc) / 2)
@@ -79,14 +79,14 @@ export function fitOnLand(cx: number, cz: number, w: number, h: number): { x: nu
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2
       const x = cx + Math.cos(a) * ring * 4, z = cz + Math.sin(a) * ring * 4
-      for (let sc = 1; sc >= 0.5; sc -= 0.05) if (fits(x, z, sc)) return { x, z, scale: sc }
+      for (let sc = 1; sc >= minScale; sc -= 0.05) if (fits(x, z, sc)) return { x, z, scale: sc }
     }
   }
-  return { x: cx, z: cz, scale: 0.5 }
+  return { x: cx, z: cz, scale: minScale }
 }
 
-const FRENCH = { key: 'french' as 'french' | 'spanish', text: 'French Territory', px: 66, height: 7.4 }
-const SPANISH = { key: 'spanish' as 'french' | 'spanish', text: 'Spanish Territory', px: 66, height: 7.4 }
+const FRENCH = { key: 'french' as 'french' | 'spanish', lines: ['French Territory'], px: 110, height: 13 }
+const SPANISH = { key: 'spanish' as 'french' | 'spanish', lines: ['SPANISH', 'TERRITORY'], px: 120, height: 23 }
 
 /**
  * The two territory words and the flags above them.
@@ -95,29 +95,30 @@ const SPANISH = { key: 'spanish' as 'french' | 'spanish', text: 'Spanish Territo
  */
 export function territoryWords(): TerritoryWord[] {
   const A = flagAnchors()
-  const build = (spec: typeof FRENCH, flag: FlagAnchor, dx: number, dz: number): TerritoryWord => {
-    const aspect = textAspect(spec.text, spec.px)
+  const build = (spec: typeof FRENCH, flag: FlagAnchor, dx: number, dz: number, onLand: boolean): TerritoryWord => {
+    const aspect = textAspect(spec.lines, spec.px)
     const width = spec.height * aspect
     const wanted = { x: flag.x + dx - width / 2, z: flag.z + dz }
-    const fit = fitOnLand(wanted.x, wanted.z, width, spec.height)
+    // The French words follow the Gulf coast and stay on land; the Spanish ones sit on the Florida
+    // peninsula, which is why they are written on two lines.
+    const fit = onLand ? fitOnLand(wanted.x, wanted.z, width, spec.height) : { x: wanted.x, z: wanted.z, scale: 1 }
     return {
-      key: spec.key, text: spec.text, px: spec.px, height: spec.height * fit.scale,
+      key: spec.key, lines: spec.lines, px: spec.px, height: spec.height * fit.scale,
       width: width * fit.scale, aspect, x: fit.x, z: fit.z, flag,
     }
   }
   // French: the flag stands above the words, which run west along the coast.
-  const french = build(FRENCH, A.french, 0, FRENCH.height / 2 + 7)
-  // Spanish: the flag stands above the words; the words sit a little right of their old spot, in
-  // the wide part of the Florida peninsula.
-  const spanish = build(SPANISH, A.spanish, 14.1, SPANISH.height / 2 + 7)
+  const french = build(FRENCH, A.french, 0, FRENCH.height / 2 + 8, true)
+  // Spanish: the flag stands above the words, which sit on the peninsula below it.
+  const spanish = build(SPANISH, A.spanish, 19, SPANISH.height / 2 + 2, false)
   return [french, spanish]
 }
 
-/** True when a world point is clear of the territory words and their flags (no peak may stand there). */
+/** True when a world point is clear of the territory words and their flags (no sprite may stand there). */
 export function clearOfTerritory(x: number, z: number, words: TerritoryWord[], pad = 3): boolean {
   for (const w of words) {
     if (Math.abs(x - w.x) < w.width / 2 + pad && Math.abs(z - w.z) < w.height / 2 + pad) return false
-    if (Math.hypot(x - w.flag.x, z - w.flag.z) < 7) return false
+    if (Math.hypot(x - w.flag.x, z - w.flag.z) < 8) return false
   }
   return true
 }

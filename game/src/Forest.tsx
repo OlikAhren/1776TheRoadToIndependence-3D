@@ -9,6 +9,7 @@ import { toWorld, heightAt, isLandAt, inlandAt, distanceToPolyline, colonyIndexA
 import { COLONIES, RIDGE } from './mapGeometry'
 import { getLayout } from './labelLayout'
 import { colonyLabelAspect } from './MapLabels'
+import { territoryWords, clearOfTerritory } from './territory'
 
 /** Total trees, and the share of each zone. */
 export const TREE_COUNT = 1100
@@ -84,6 +85,8 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
     const dummy = new THREE.Object3D()
     // Colony-name rectangles (shared layout): no tree may stand on or within 2 units of a name.
     const nameBoxes = getLayout(colonyLabelAspect).labels
+    // ...and the big "French Territory" / "Spanish Territory" lettering is just as clear.
+    const territory = territoryWords()
     const capitals = COLONIES.map((c) => toWorld(c.capital.u, c.capital.v))
     const quota = { ridge: Math.round(count * RIDGE_SHARE), west: Math.round(count * WEST_SHARE), far: Math.round(count * FAR_SHARE), colony: 0 }
     quota.colony = count - quota.ridge - quota.west - quota.far
@@ -110,6 +113,7 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
       for (const [cx, cz] of capitals) if (Math.hypot(cx - wx, cz - wz) < 9) { tooClose = true; break }
       if (tooClose) continue
       if (nameBoxes.some((l) => Math.abs(wx - l.x) < l.width / 2 + 2 && Math.abs(wz - l.z) < l.height / 2 + 2)) continue
+      if (!clearOfTerritory(wx, wz, territory, 5)) continue
       got[zone]++
 
       const h = heightAt(u, v)

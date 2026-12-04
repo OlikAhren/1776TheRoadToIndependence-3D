@@ -15,7 +15,7 @@ export const SMALL_HOUSE_COLONIES = new Set(['Rhode Island', 'Connecticut', 'Del
 const HALVED = new Set(['New Jersey'])
 /** Owner-requested shrink of individual houses (NH 25% smaller, Massachusetts 55% of its original size,
  *  Maryland three-quarters, Pennsylvania 15% smaller). */
-const HOUSE_SHRINK: Record<string, number> = { 'New Hampshire': 0.75, Massachusetts: 0.45, Maryland: 0.75, Pennsylvania: 0.85 }
+const HOUSE_SHRINK: Record<string, number> = { 'New Hampshire': 0.75, Massachusetts: 0.45, Maryland: 0.75, Pennsylvania: 0.85, 'New York': 0.75 }
 export const houseRadius = (name: string) => (name === 'Pennsylvania' ? GRAND_HOUSE_R : SMALL_HOUSE_COLONIES.has(name) || HALVED.has(name) ? HOUSE_R : BIG_HOUSE_R) * (HOUSE_SHRINK[name] ?? 1)
 /** Size multiplier of a state house relative to the previous (pre-doubling) size. */
 export const houseSizeMul = (name: string) => (SMALL_HOUSE_COLONIES.has(name) || HALVED.has(name) ? 1 : 2) * (HOUSE_SHRINK[name] ?? 1)
@@ -39,7 +39,7 @@ const LABEL_OVERRIDE: Record<string, { u: number; v: number; width: number }> = 
 const HOUSE_OVERRIDE: Record<string, { u: number; v: number }> = {
   'New Hampshire': { u: 0.680, v: 0.320 }, // middle-top of the state, west of the capital
   Massachusetts: { u: 0.738, v: 0.3705 }, // Boston, a touch west
-  'New York': { u: 0.615, v: 0.393 }, // up where the name used to be
+  'New York': { u: 0.608, v: 0.387 }, // up where the name used to be
   'New Jersey': { u: 0.640, v: 0.4647 }, // a little west of Perth Amboy
   Pennsylvania: { u: 0.492, v: 0.438 }, // top-left of the colony
   Delaware: { u: 0.598, v: 0.4825 }, // top-left, just above the name

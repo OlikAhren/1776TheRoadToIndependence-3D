@@ -10,7 +10,7 @@ import { heightAtXZ, toWorld } from './terrain'
 const HOMES: [number, number][] = [
   [0.78, 0.33], [0.60, 0.46], [0.55, 0.62], [0.36, 0.74], [0.45, 0.55], [0.70, 0.50], [0.30, 0.68],
 ]
-const BIRD_SCALE = 2.1
+const BIRD_SCALE = 1.15
 
 /** Body, head, beak and tail, merged into one geometry (the bird flies towards +x). */
 function makeBodyGeometry(): THREE.BufferGeometry {
@@ -52,8 +52,9 @@ function makeBodyGeometry(): THREE.BufferGeometry {
 /** One wing: a swept-back shape in the xz plane, hinged at the origin so it can beat up and down. */
 function makeWingGeometry(mirror: boolean): THREE.BufferGeometry {
   const s = mirror ? -1 : 1
+  // A slim, swept-back wing: narrow at the shoulder, tapering to a point behind the body.
   const pts: [number, number][] = [
-    [0.55, 0], [0.05, 0.75], [-0.55, 1.05], [-1.0, 0.85], [-0.35, 0.02],
+    [0.5, 0], [0.1, 0.5], [-0.45, 0.78], [-0.95, 0.55], [-0.3, 0.02],
   ]
   const tris = [[0, 1, 2], [0, 2, 3], [0, 3, 4]]
   const v: number[] = []
@@ -107,7 +108,7 @@ export default function Birds() {
       bm.setMatrixAt(i, bodyM)
 
       // The wings beat about the shoulder: a gentle flap, mirrored on the two sides.
-      const beat = Math.sin(t * b.flap + b.flapPhase) * 0.55
+      const beat = Math.sin(t * b.flap + b.flapPhase) * 0.42
       wing.position.set(0.05, 0.06, 0.12)
       wing.rotation.set(beat, 0, 0)
       wing.scale.setScalar(BIRD_SCALE)
@@ -125,7 +126,7 @@ export default function Birds() {
     wlm.instanceMatrix.needsUpdate = true
   })
 
-  const mat = <meshStandardMaterial color="#2f2f36" roughness={0.85} metalness={0} side={THREE.DoubleSide} flatShading />
+  const mat = <meshStandardMaterial color="#1d2b49" roughness={0.8} metalness={0} side={THREE.DoubleSide} flatShading />
 
   return (
     <group>

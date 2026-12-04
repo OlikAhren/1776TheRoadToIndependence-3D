@@ -9,7 +9,7 @@ import { territoryWords, clearOfTerritory } from './territory'
 
 export const MOUNTAIN_COUNT = 240
 /** The western range: a second rocky chain out on the far side of the continent. */
-export const WEST_MOUNTAIN_COUNT = 210
+export const WEST_MOUNTAIN_COUNT = 380
 /**
  * The crest of the western range, in sheet space: a north-south chain well west of the
  * "British Territory" lettering, with a slow wander so it is not a ruled line. It runs from the
@@ -19,7 +19,7 @@ export const WEST_RIDGE: [number, number][] = (() => {
   const pts: [number, number][] = []
   for (let i = 0; i <= 18; i++) {
     const v = -0.19 + (i / 18) * 1.06
-    const u = -0.52 + 0.07 * Math.sin(v * 7.3 + 0.8) + 0.035 * Math.sin(v * 15.1 + 1.7)
+    const u = -0.80 + 0.09 * Math.sin(v * 7.3 + 0.8) + 0.04 * Math.sin(v * 15.1 + 1.7)
     pts.push([u, v])
   }
   return pts
@@ -123,8 +123,8 @@ export default function Mountains() {
       }
     }
     placeRange(RIDGE, MOUNTAIN_COUNT, 1776, HALF_MIN, HALF_MAX)
-    // The western range: the same rocky peaks, a little wider apart and taller.
-    placeRange(WEST_RIDGE, WEST_MOUNTAIN_COUNT, 8842, 0.05, 0.09)
+    // The western range: the same rocky peaks, twice as wide, reaching further left.
+    placeRange(WEST_RIDGE, WEST_MOUNTAIN_COUNT, 8842, 0.10, 0.17)
     return { geometry: makePeakGeometry(6, 1776), matrices }
   }, [])
 

@@ -37,8 +37,8 @@ export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanis
   // of the two words.
   const bx = R.cx + R.nx * (R.half + 2)
   const bz = R.cz + R.nz * (R.half + 2)
-  // French: Gulf coast north of the "Gulf of Mexico" label, moved a little down and to the left.
-  const [fu, fv] = landNear(0.252, 0.797, 0, -1)
+  // French: Gulf coast north of the "Gulf of Mexico" label, a little down and to the left.
+  const [fu, fv] = landNear(0.247, 0.797, 0, -1)
   const [fx, fz] = toWorld(fu, fv)
   // Spanish: middle of the Florida peninsula
   const [su, sv] = landNear(0.52, 0.89, 0, 1, 10)
@@ -87,7 +87,7 @@ export function fitOnLand(cx: number, cz: number, w: number, h: number, minScale
 
 const FRENCH = { key: 'french' as 'french' | 'spanish', lines: ['French Territory'], px: 110, height: 13 }
 /** Where the French lettering sits (sheet space), independent of the flag pole beside it. */
-const FRENCH_WORD_ANCHOR = { x: (0.26 - 0.5) * MAP_W, z: (0.79 - 0.5) * MAP_D }
+const FRENCH_WORD_ANCHOR = { x: (0.265 - 0.5) * MAP_W, z: (0.79 - 0.5) * MAP_D }
 const SPANISH = { key: 'spanish' as 'french' | 'spanish', lines: ['SPANISH', 'TERRITORY'], px: 84, height: 16 }
 
 /**

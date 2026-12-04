@@ -38,12 +38,12 @@ export function ridgeUAt(v: number): number {
 }
 
 // Terrain mesh resolution: cells of ~1.25 world units (MAP_W/GX), square-ish.
-export const GX = 600
+export const GX = 680
 export const GZ = 577
 // The mesh grid reaches well past the sheet on the west (the land continues there, see
 // computeHeights), the north, the east and the south, so no pan or zoom shows a bare edge.
 // Cells are ~1.7 world units: 2.35 * 310 / 430 in x, 1.35 * 726 / 577 in z.
-export const GRID_U0 = -1.75, GRID_U1 = 1.45, GRID_V0 = -0.2, GRID_V1 = 1.15
+export const GRID_U0 = -2.05, GRID_U1 = 1.45, GRID_V0 = -0.2, GRID_V1 = 1.15
 export const gridU = (i: number) => GRID_U0 + (i / GX) * (GRID_U1 - GRID_U0)
 export const gridV = (j: number) => GRID_V0 + (j / GZ) * (GRID_V1 - GRID_V0)
 
@@ -471,7 +471,7 @@ function computeHeights(f: MapField): Float32Array {
         ? Math.min(
             Math.max(sampleBilinear(f.inland, f.W, f.H, 0, v), 0) + -u * MAP_W + SHORE_EASE * 0.5,
             v > 0.80 && inRing ? GULF_COAST_DIST(x, z) : Infinity,
-            v < 1.02 ? Math.max(0, pacD) : Infinity,
+            !(v > 0.80 && inRing) && v < 1.02 ? Math.max(0, pacD) : Infinity,
             v < 0 ? -v * MAP_D + SHORE_EASE * 0.5 : Infinity,
           )
         : sampleBilinear(f.inland, f.W, f.H, u, v)

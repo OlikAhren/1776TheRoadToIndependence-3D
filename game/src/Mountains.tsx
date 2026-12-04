@@ -10,6 +10,21 @@ import { territoryWords, clearOfTerritory } from './territory'
 export const MOUNTAIN_COUNT = 240
 /** The western range: a second rocky chain out on the far side of the continent. */
 export const WEST_MOUNTAIN_COUNT = 380
+/** The snowy range along the top of the map: far fewer peaks than the mountain ranges. */
+export const NORTH_MOUNTAIN_COUNT = 110
+/**
+ * The crest of the northern range, in sheet space: a band across the top of the map, above the
+ * Great Lakes and the northern colonies.
+ */
+export const NORTH_RIDGE: [number, number][] = (() => {
+  const pts: [number, number][] = []
+  for (let i = 0; i <= 12; i++) {
+    const u = -1.15 + (i / 12) * 1.95
+    const v = 0.10 + 0.05 * Math.sin(u * 5.1 + 0.6) + 0.025 * Math.sin(u * 11.7 + 2.0)
+    pts.push([u, v])
+  }
+  return pts
+})()
 /**
  * The crest of the western range, in sheet space: a north-south chain well west of the
  * "British Territory" lettering, with a slow wander so it is not a ruled line. It runs from the
@@ -60,15 +75,17 @@ function makePeakGeometry(sides: number, seed: number): THREE.BufferGeometry {
 }
 
 export default function Mountains() {
-  const { geometry, matrices } = useMemo(() => {
+  const { geometry, matrices, snowMatrices } = useMemo(() => {
     const matrices: THREE.Matrix4[] = []
+    const snowMatrices: THREE.Matrix4[] = []
     const dummy = new THREE.Object3D()
     // The "French Territory" / "Spanish Territory" lettering lies flat on the ground: no peak may
     // stand on it, and none may hide behind the flag that goes with it.
     const territory = territoryWords()
 
-    // Walk one crest, dropping peaks along it: the Appalachian chain and the western range.
-    const placeRange = (crest: [number, number][], want: number, seed: number, halfMin: number, halfMax: number) => {
+    // Walk one crest, dropping peaks along it: the Appalachian chain, the western range and the
+    // snowy range along the top of the map.
+    const placeRange = (crest: [number, number][], want: number, seed: number, halfMin: number, halfMax: number, out: THREE.Matrix4[]) => {
       const r = mulberry32(seed)
       const segLen: number[] = []
       let total = 0
@@ -119,28 +136,45 @@ export default function Mountains() {
         dummy.rotation.set(0, r() * Math.PI * 2, 0)
         dummy.scale.set(w, h, w * (0.8 + r() * 0.4))
         dummy.updateMatrix()
-        matrices.push(dummy.matrix.clone())
+        out.push(dummy.matrix.clone())
       }
     }
-    placeRange(RIDGE, MOUNTAIN_COUNT, 1776, HALF_MIN, HALF_MAX)
+    placeRange(RIDGE, MOUNTAIN_COUNT, 1776, HALF_MIN, HALF_MAX, matrices)
     // The western range: the same rocky peaks, twice as wide, reaching further left.
-    placeRange(WEST_RIDGE, WEST_MOUNTAIN_COUNT, 8842, 0.10, 0.17)
-    return { geometry: makePeakGeometry(6, 1776), matrices }
+    placeRange(WEST_RIDGE, WEST_MOUNTAIN_COUNT, 8842, 0.10, 0.17, matrices)
+    // The snowy range along the top of the map: fewer peaks, and white with snow.
+    placeRange(NORTH_RIDGE, NORTH_MOUNTAIN_COUNT, 5150, 0.04, 0.08, snowMatrices)
+    return { geometry: makePeakGeometry(6, 1776), matrices, snowMatrices }
   }, [])
 
   return (
-    <instancedMesh
-      args={[geometry, undefined, matrices.length]}
-      castShadow
-      receiveShadow
-      ref={(mesh) => {
-        if (!mesh) return
-        matrices.forEach((m, i) => mesh.setMatrixAt(i, m))
-        mesh.instanceMatrix.needsUpdate = true
-        mesh.computeBoundingSphere()
-      }}
-    >
-      <meshStandardMaterial color="#9d8c70" roughness={0.97} metalness={0} flatShading />
-    </instancedMesh>
+    <group>
+      <instancedMesh
+        args={[geometry, undefined, matrices.length]}
+        castShadow
+        receiveShadow
+        ref={(mesh) => {
+          if (!mesh) return
+          matrices.forEach((m, i) => mesh.setMatrixAt(i, m))
+          mesh.instanceMatrix.needsUpdate = true
+          mesh.computeBoundingSphere()
+        }}
+      >
+        <meshStandardMaterial color="#9d8c70" roughness={0.97} metalness={0} flatShading />
+      </instancedMesh>
+      <instancedMesh
+        args={[geometry, undefined, snowMatrices.length]}
+        castShadow
+        receiveShadow
+        ref={(mesh) => {
+          if (!mesh) return
+          snowMatrices.forEach((m, i) => mesh.setMatrixAt(i, m))
+          mesh.instanceMatrix.needsUpdate = true
+          mesh.computeBoundingSphere()
+        }}
+      >
+        <meshStandardMaterial color="#e9eff5" roughness={0.86} metalness={0} flatShading />
+      </instancedMesh>
+    </group>
   )
 }

@@ -4,15 +4,18 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { COLONIES, MAP_W, MAP_D } from './mapGeometry'
-import { heightAt, inlandAt, pointInRing, toWorld, mulberry32 } from './terrain'
+import { COLONIES } from './mapGeometry'
+import { heightAt, inlandAt, toWorld, toSheet, colonyIndexAt, mulberry32 } from './terrain'
 import { getLayout } from './labelLayout'
 
 /** Future hook: ride rider `riderIndex` to the capital of `toColony`. Not acted on yet. */
 export interface RiderOrder { riderIndex: number; toColony: string }
 
-const MAX_RIDERS = 10 // per colony
-const WORLD_PER_RIDER = 190 // world-unit² of colony area per rider, so small colonies get 1-2 and big ones 10
+/** Exact rider count per colony (owner-specified; 36 in all). */
+export const RIDER_COUNTS: Record<string, number> = {
+  'New Hampshire': 2, Massachusetts: 4, 'New York': 3, 'Rhode Island': 0, Connecticut: 3, Pennsylvania: 4,
+  'New Jersey': 2, Maryland: 4, Delaware: 0, Virginia: 6, 'North Carolina': 4, 'South Carolina': 2, Georgia: 2,
+}
 const RIDER_SCALE = 1.5 // doubled
 
 /**
@@ -27,7 +30,7 @@ const MATS = [
   new THREE.MeshStandardMaterial({ color: '#c8a27a', roughness: 0.9 }), // 3 skin
   new THREE.MeshStandardMaterial({ color: '#8a5a2b', roughness: 0.85 }), // 4 mailbag
 ]
-function makeHorseParts(): THREE.BufferGeometry[] {
+function makeHorseParts(carriage = false): THREE.BufferGeometry[] {
   const parts: Part[] = []
   const add = (geo: THREE.BufferGeometry, mat: number, pos: [number, number, number], rotZ = 0) => {
     if (rotZ) geo.rotateZ(rotZ)
@@ -43,60 +46,88 @@ function makeHorseParts(): THREE.BufferGeometry[] {
   add(new THREE.SphereGeometry(0.26, 10, 8), 3, [0.02, 3.15, 0])
   add(new THREE.CylinderGeometry(0.34, 0.36, 0.1, 10), 1, [0.02, 3.38, 0])
   add(new THREE.BoxGeometry(0.55, 0.45, 0.3), 4, [-0.5, 2.25, 0.42])
+  if (carriage) {
+    // The Committee of Five's carriage, hitched behind the horse (which faces +x): a box body, bench, canopy and four wheels.
+    add(new THREE.BoxGeometry(3.0, 0.9, 1.7), 4, [-4.4, 1.5, 0])
+    add(new THREE.BoxGeometry(0.9, 0.6, 1.5), 2, [-5.0, 2.2, 0])
+    add(new THREE.BoxGeometry(2.2, 0.12, 1.9), 1, [-4.6, 3.6, 0])
+    for (const [x, z] of [[-3.4, 0.8], [-3.4, -0.8], [-5.4, 0.8], [-5.4, -0.8]] as [number, number][]) { const w = new THREE.CylinderGeometry(0.75, 0.75, 0.16, 12); w.rotateX(Math.PI / 2); add(w, 1, [x, 0.75, z * 1.15]) }
+    add(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 5), 1, [-1.2, 1.5, 0], Math.PI / 2 * 1)
+    for (const [x, z] of [[-3.7, 0.8], [-3.7, -0.8], [-5.5, 0.8], [-5.5, -0.8]] as [number, number][]) add(new THREE.CylinderGeometry(0.06, 0.06, 1.5, 4), 1, [x, 2.9, z * 1.0])
+  }
   return MATS.map((_, m) => {
     const g = mergeGeometries(parts.filter((p) => p.mat === m).map((p) => p.geo))!
     return g
   })
 }
 
-const polyArea = (ring: [number, number][]) => {
-  let a = 0
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1]
-  return Math.abs(a) / 2
-}
-
 /**
- * Rejection-sample up to MAX_RIDERS points inside a colony's largest ring: on land, clear of the border
- * and shore, of the colony's label rectangle, of its state house, and of other riders. (The map has no
- * drawn roads; the house clearance covers the only paths.)
+ * Choose exactly `want` points inside a colony: on land, the colony label grid says "this colony" at the
+ * point and on a ring around it (so no border line is underfoot), clear of the colony's own label rectangle and
+ * state house (and every other house/label, which the shared layout also knows). Candidates are sampled
+ * deterministically; each rider takes the best-spread candidate, relaxing spacing and margins only if
+ * the colony is too cramped to satisfy them at full strength.
  */
-function pickPoints(name: string, rand: () => number): [number, number][] {
-  const col = COLONIES.find((c) => c.name === name)!
-  const ring = col.polygons.reduce((a, b) => (b.length > a.length ? b : a))
+function pickPoints(name: string, want: number, rand: () => number): [number, number][] {
+  if (want <= 0) return []
+  const ci = COLONIES.findIndex((c) => c.name === name)
+  const ring = COLONIES[ci].polygons.reduce((a, b) => (b.length > a.length ? b : a))
   const us = ring.map((p) => p[0]), vs = ring.map((p) => p[1])
   const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs)
-  // Sheet area -> world area (MAP_W * MAP_D world units² per unit sheet area) decides how many riders fit.
-  const worldArea = polyArea(ring) * MAP_W * MAP_D
-  const want = Math.max(1, Math.min(MAX_RIDERS, Math.floor(worldArea / WORLD_PER_RIDER)))
   const layout = getLayout(() => 6)
-  const label = layout.labels.find((l) => l.name === name)!
-  const house = layout.houses.find((h) => h.name === name)!
-  const mu = 5 / MAP_W, mv = 5 / MAP_D // keep ~3 world units clear of the border so a rider never stands on the line
   const out: [number, number][] = []
-  for (let k = 0; k < 6000 && out.length < want; k++) {
-    const u = u0 + rand() * (u1 - u0)
-    const v = v0 + rand() * (v1 - v0)
-    if (!pointInRing(u, v, ring)) continue
-    if (!pointInRing(u + mu, v, ring) || !pointInRing(u - mu, v, ring) ||
-        !pointInRing(u, v + mv, ring) || !pointInRing(u, v - mv, ring)) continue
-    if (inlandAt(u, v) < 5) continue // off the beach and the cliff edge
+  const pts: { u: number; v: number; x: number; z: number }[] = []
+  for (let k = 0; k < 40000; k++) {
+    const u = u0 + rand() * (u1 - u0), v = v0 + rand() * (v1 - v0)
+    if (colonyIndexAt(u, v) !== ci) continue
     const [x, z] = toWorld(u, v)
-    if (Math.abs(x - label.x) < label.width / 2 + 4 && Math.abs(z - label.z) < label.height / 2 + 4) continue
-    if (Math.hypot(x - house.x, z - house.z) < house.radius + 5) continue
-    let ok = true
-    for (const [pu, pv] of out) { const [px, pz] = toWorld(pu, pv); if (Math.hypot(px - x, pz - z) < 12) { ok = false; break } }
-    if (ok) out.push([u, v])
+    pts.push({ u, v, x, z })
+  }
+  const inside = (x: number, z: number, m: number) => {
+    for (let a = 0; a < 8; a++) {
+      const [u, v] = toSheet(x + Math.cos(a * Math.PI / 4) * m, z + Math.sin(a * Math.PI / 4) * m)
+      if (colonyIndexAt(u, v) !== ci) return false
+    }
+    return true
+  }
+  const cs = carriageSpot()
+  const clearOfProps = (x: number, z: number, pad: number) => {
+    if (Math.hypot(x - cs.x + 3, z - cs.z) < 12) return false
+    for (const l of layout.labels) if (Math.abs(x - l.x) < l.width / 2 + pad && Math.abs(z - l.z) < l.height / 2 + pad) return false
+    for (const h of layout.houses) if (Math.hypot(x - h.x, z - h.z) < h.radius + pad + 1) return false
+    return true
+  }
+  // strongest constraints first, then relaxed in steps
+  const levels = [{ m: 6, pad: 5, gap: 16, inl: 5 }, { m: 5, pad: 4, gap: 12, inl: 4 }, { m: 4, pad: 3.5, gap: 9, inl: 3 }, { m: 3.2, pad: 3, gap: 6, inl: 2 }]
+  for (const lv of levels) {
+    for (const p of pts) {
+      if (out.length >= want) break
+      if (inlandAt(p.u, p.v) < lv.inl || !inside(p.x, p.z, lv.m) || !clearOfProps(p.x, p.z, lv.pad)) continue
+      if (out.some(([pu, pv]) => { const [px, pz] = toWorld(pu, pv); return Math.hypot(px - p.x, pz - p.z) < lv.gap })) continue
+      out.push([p.u, p.v])
+    }
+    if (out.length >= want) break
   }
   return out
 }
 
+/** Place the single Committee-of-Five carriage next to Pennsylvania's state house (clear of its name). */
+export function carriageSpot(): { x: number; z: number; yaw: number } {
+  const layout = getLayout(() => 6)
+  const h = layout.houses.find((q) => q.name === 'Pennsylvania')!
+  return { x: h.x + h.radius + 9, z: h.z + 3, yaw: 0 }
+}
+
 export default function Riders({ orders: _orders }: { orders?: RiderOrder[] }) {
-  const { geos, matrices } = useMemo(() => {
+  const { geos, cgeos, matrices, carriageM } = useMemo(() => {
     const rand = mulberry32(7761)
     const dummy = new THREE.Object3D()
     const matrices: THREE.Matrix4[] = []
+    const cs = carriageSpot()
+    dummy.position.set(cs.x, heightAt(...(toSheet(cs.x, cs.z) as [number, number])), cs.z); dummy.rotation.set(0, cs.yaw, 0); dummy.scale.setScalar(RIDER_SCALE * 0.8); dummy.updateMatrix()
+    const carriageM = dummy.matrix.clone()
     for (const c of COLONIES) {
-      for (const [u, v] of pickPoints(c.name, rand)) {
+      for (const [u, v] of pickPoints(c.name, RIDER_COUNTS[c.name] ?? 0, rand)) {
         const [wx, wz] = toWorld(u, v)
         dummy.position.set(wx, heightAt(u, v), wz)
         dummy.rotation.set(0, rand() * Math.PI * 2, 0)
@@ -105,7 +136,8 @@ export default function Riders({ orders: _orders }: { orders?: RiderOrder[] }) {
         matrices.push(dummy.matrix.clone())
       }
     }
-    return { geos: makeHorseParts(), matrices }
+    if (matrices.length !== 36) console.warn('rider count', matrices.length)
+    return { geos: makeHorseParts(), cgeos: makeHorseParts(true), matrices, carriageM }
   }, [])
 
   return (
@@ -122,6 +154,11 @@ export default function Riders({ orders: _orders }: { orders?: RiderOrder[] }) {
             mesh.instanceMatrix.needsUpdate = true
           }}
         />
+      ))}
+      {/* The one Committee of Five carriage */}
+      {cgeos.map((g, m) => (
+        <instancedMesh key={'c' + m} args={[g, MATS[m], 1]} castShadow frustumCulled={false}
+          ref={(mesh) => { if (!mesh) return; mesh.setMatrixAt(0, carriageM); mesh.instanceMatrix.needsUpdate = true }} />
       ))}
     </group>
   )

@@ -90,7 +90,7 @@ const fragmentShader = /* glsl */`
     vec2 q = vWorld.xz * 0.9;
     vec2 warp = vec2(fbm2(vWorld.xz * 0.021 + uTime * 0.02), fbm2(vWorld.xz * 0.021 + 31.7 - uTime * 0.015)) - 0.5;
     vec2 wp = q + warp * 9.0;
-    float amp = 0.85 + 0.3 * fbm2(vWorld.xz * 0.012 + 5.0);
+    float amp = 1.1 + 0.35 * fbm2(vWorld.xz * 0.012 + 5.0);
     float w = wave(wp, uTime) * amp;
     vec2 g = waveGrad(wp, uTime) * amp;
     // Fine, fast texture rather than wide bands: a low-frequency modulation here
@@ -101,15 +101,17 @@ const fragmentShader = /* glsl */`
     float n1 = fbm2(vWorld.xz * 0.35 + uTime * 0.05);
     float shoreD = 1.0 - land; // 0 at the shore, rises seaward
     float ph = shoreD * 14.0 - uTime * 0.7 + n1 * 3.0;
-    float rolls = smoothstep(0.78, 0.98, sin(ph * 2.2)) * smoothstep(0.55, 0.12, shoreD) * smoothstep(0.0, 0.1, shoreD) * smoothstep(0.35, 0.65, n1);
+    float rolls = smoothstep(0.74, 0.97, sin(ph * 2.2)) * smoothstep(0.50, 0.10, shoreD) * smoothstep(0.0, 0.08, shoreD) * smoothstep(0.30, 0.55, n1);
+    // breaking surge: a pulsing white band right at the shore that swells and recedes with the swell
+    float surge = smoothstep(0.2, 0.0, shoreD - 0.06 * sin(uTime * 1.1 + n1 * 6.0) - 0.04) * smoothstep(0.0, 0.03, shoreD) * (0.55 + 0.45 * sin(uTime * 1.1 + n1 * 6.0));
     float lace = smoothstep(0.50, 0.62, vnoise(vWorld.xz * 0.9 + uTime * 0.12)) * smoothstep(0.30, 0.52, land) * (1.0 - smoothstep(0.62, 0.8, land));
     float fleck = smoothstep(0.82, 0.95, vnoise(vWorld.xz * 2.6 + vec2(uTime * 0.6, -uTime * 0.4))) * smoothstep(0.2, 0.5, land);
-    foam = clamp(foam + rolls * 0.75 + lace * 0.5 + fleck * 0.6, 0.0, 1.0);
+    foam = clamp(foam + rolls * 0.9 + lace * 0.6 + fleck * 0.6 + surge * 0.55, 0.0, 1.0);
     // Faint whitecaps far out, only on the crests of the warped swell.
     // Streaks: noise stretched along the wind direction (x) and squeezed across it, thresholded high so few survive.
     vec2 sp = vec2(vWorld.x * 0.05 + vWorld.z * 0.12, vWorld.z * 0.5 - vWorld.x * 0.05);
     float streak = smoothstep(0.80, 0.93, vnoise(sp + vec2(uTime * 0.05, 0.0)) * 0.6 + vnoise(sp * 2.3 + 11.0) * 0.4);
-    float cap = streak * smoothstep(0.35, 0.7, w) * 0.28 * (1.0 - smoothstep(0.0, 0.5, land));
+    float cap = streak * smoothstep(0.52, 0.88, w) * 0.11 * (1.0 - smoothstep(0.0, 0.5, land));
 
     float depth = smoothstep(0.0, 0.42, sharp);
     vec3 color = mix(uShallow, uDeep, depth);
@@ -118,11 +120,11 @@ const fragmentShader = /* glsl */`
 
     // Sun glint on the swell.
     // Surface normal from the swell gradient (strong tilt = visibly wavy), lit by the sun.
-    vec3 n = normalize(vec3(-g.x * 0.42, 1.0, -g.y * 0.42));
+    vec3 n = normalize(vec3(-g.x * 0.46, 1.0, -g.y * 0.46));
     float spec = pow(max(dot(reflect(-uSunDir, n), normalize(cameraPosition - vWorld)), 0.0), 36.0);
     color += vec3(1.0, 0.93, 0.78) * spec * 0.85 * (1.0 - depth * 0.3);
     // Crests lighter, troughs darker, so the swell reads even away from the glint.
-    color *= 1.0 + w * 0.05;
+    color *= 1.0 + w * 0.07;
     color += vec3(0.02, 0.03, 0.035) * smoothstep(0.55, 1.0, w) * (0.4 + depth * 0.6);
 
     // Subtle banding, like an old map's engraved water.

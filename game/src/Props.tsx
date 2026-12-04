@@ -6,7 +6,8 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { COLONIES } from './mapGeometry'
-import { toWorld, heightAt, isLandAt, inlandAt, offshoreAt, colonyIndexAt, ridgeUAt, mulberry32, WATER_Y, COLONY_SHAPES } from './terrain'
+import { toWorld, toSheet, heightAtXZ, isLandAt, inlandAt, offshoreAt, colonyIndexAt, mulberry32, WATER_Y } from './terrain'
+import { britRibbon, inBritRibbon } from './britRibbon'
 
 type Part = { geo: THREE.BufferGeometry; mat: number }
 function mergePerMaterial(parts: Part[], nMats: number): THREE.BufferGeometry[] {
@@ -63,8 +64,13 @@ function shipGeo(navy: boolean) {
   const sh = navy ? 5.2 : 4.2
   for (const z of masts) {
     add(new THREE.CylinderGeometry(0.08, 0.1, sh + 1, 5), 4, [0, (sh + 1) / 2 + 0.8, z])
-    add(new THREE.BoxGeometry(2.6, sh * 0.5, 0.08), 2, [0, 0.8 + sh * 0.35, z + 0.12])
-    add(new THREE.BoxGeometry(1.9, sh * 0.34, 0.08), 2, [0, 0.8 + sh * 0.85, z + 0.12])
+    // sails are HOISTED: square sails across the mast and a fore-and-aft sail along the hull, so
+    // the canvas reads full from any bearing (never a bare mast)
+    add(new THREE.BoxGeometry(2.6, sh * 0.5, 0.08), 2, [0, 0.8 + sh * 0.62, z + 0.12])
+    add(new THREE.BoxGeometry(1.9, sh * 0.34, 0.08), 2, [0, 0.8 + sh * 1.0, z + 0.12])
+    add(new THREE.BoxGeometry(0.07, sh * 0.8, 2.1), 2, [0.12, 0.8 + sh * 0.58, z - 0.1])
+    add(new THREE.CylinderGeometry(0.05, 0.05, 2.7, 4), 4, [0, 0.8 + sh * 0.38, z + 0.12], [0, 0, Math.PI / 2])
+    add(new THREE.CylinderGeometry(0.05, 0.05, 2.0, 4), 4, [0, 0.8 + sh * 0.84, z + 0.12], [0, 0, Math.PI / 2])
   }
   add(new THREE.BoxGeometry(0.06, 0.5, 0.8), 3, [0, sh + 1.4, masts[masts.length - 1]])
   add(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 4), 4, [0, 1.4, -4.2], [Math.PI / 2 - 0.35, 0, 0])
@@ -78,46 +84,63 @@ function useInstances(geos: THREE.BufferGeometry[], mats: THREE.Material[], matr
   ))
 }
 
-const FRONTIER = new Set(['New York', 'Pennsylvania', 'Virginia'])
+// Natives and buffalo mill about the "British Territory" strip (britRibbon.ts, the same strip the label, forest and
+// peaks use, so the forest clearance matches) and a few are scattered across the far west. None stand inside a colony.
+const N_STRIP = 16, B_STRIP = 12, N_FAR = 6, B_FAR = 4
 function frontierSpots() {
   const rand = mulberry32(1776)
-  const names = COLONY_SHAPES.map((c) => c.name)
+  const R = britRibbon()
   const natives: [number, number, number][] = [], buffalo: [number, number, number][] = []
-  const clear = (list: [number, number, number][], x: number, z: number, d: number) => list.every(([px, , pz]) => Math.hypot(px - x, pz - z) > d)
-  for (let k = 0; k < 40000 && (natives.length < 10 || buffalo.length < 8); k++) {
-    const v = 0.3 + rand() * 0.33
-    const u = ridgeUAt(v) + 0.005 + rand() * 0.09 // just east of the crest
-    if (!isLandAt(u, v) || inlandAt(u, v) < 8) continue
-    const ci = colonyIndexAt(u, v)
-    if (ci < 0 || !FRONTIER.has(names[ci])) continue
-    const [x, z] = toWorld(u, v)
-    const all = [...natives, ...buffalo]
-    if (!clear(all, x, z, 9)) continue
-    const rec: [number, number, number] = [x, rand() * Math.PI * 2, z]
-    if (buffalo.length < 8 && (natives.length >= 10 || rand() < 0.45)) {
-      // buffalo graze in loose herds: one anchor + two followers
-      buffalo.push(rec)
-      for (let j = 0; j < 2 && buffalo.length < 8; j++) {
-        const a = rand() * 6.28, d = 6 + rand() * 3
-        const bx = x + Math.cos(a) * d, bz = z + Math.sin(a) * d
-        const [bu, bv] = [bx / 310 + 0.5, bz / 726 + 0.5]
-        if (isLandAt(bu, bv) && inlandAt(bu, bv) > 5) buffalo.push([bx, rand() * 6.28, bz])
+  const all: [number, number, number][] = []
+  const okAt = (x: number, z: number, d: number) => {
+    const [u, v] = toSheet(x, z)
+    if (u < -0.6 || v < 0.05 || v > 0.84 || colonyIndexAt(u, v) >= 0) return false
+    if (u >= 0 && (!isLandAt(u, v) || inlandAt(u, v) < 8)) return false
+    return all.every(([px, , pz]) => Math.hypot(px - x, pz - z) > d)
+  }
+  const put = (list: [number, number, number][], x: number, z: number) => { const r: [number, number, number] = [x, rand() * Math.PI * 2, z]; list.push(r); all.push(r) }
+  // strip: random points inside the ribbon rectangle (milling around the lettering), buffalo in small herds
+  let tries = 0
+  while ((natives.length < N_STRIP || buffalo.length < B_STRIP) && tries++ < 40000) {
+    const s = (rand() - 0.5) * R.len, t = (rand() - 0.5) * R.half * 2.2
+    const x = R.cx + R.dx * s + R.nx * t, z = R.cz + R.dz * s + R.nz * t
+    if (!okAt(x, z, 9)) continue
+    if (buffalo.length < B_STRIP && (natives.length >= N_STRIP || rand() < 0.42)) {
+      put(buffalo, x, z)
+      for (let j = 0; j < 2 && buffalo.length < B_STRIP; j++) {
+        const a = rand() * 6.28, d = 6 + rand() * 3, bx = x + Math.cos(a) * d, bz = z + Math.sin(a) * d
+        if (okAt(bx, bz, 5)) put(buffalo, bx, bz)
       }
-    } else if (natives.length < 10) natives.push(rec)
+    } else if (natives.length < N_STRIP) put(natives, x, z)
+  }
+  // far west (left of the sheet's British Territory): wide scatter
+  let nf = 0, bf = 0
+  for (let k = 0; k < 40000 && (nf < N_FAR || bf < B_FAR); k++) {
+    const u = -0.25 + rand() * 0.45, v = 0.2 + rand() * 0.6
+    const [x, z] = toWorld(u, v)
+    if (inBritRibbon(x, z, 6) || !okAt(x, z, 26)) continue
+    if (heightAtXZ(x, z) < 0.5) continue
+    if (bf < B_FAR && (nf >= N_FAR || rand() < 0.4)) { put(buffalo, x, z); bf++ } else if (nf < N_FAR) { put(natives, x, z); nf++ }
   }
   return { natives, buffalo }
 }
 
+/** Ships anchor off the Atlantic coast; the extra ones cruise off South Carolina and Georgia. Every ship has all sails hoisted. */
 function shipSpots() {
   const rand = mulberry32(1607)
-  const out: { x: number; z: number; yaw: number; navy: boolean; phase: number }[] = []
-  for (let k = 0; k < 20000 && out.length < 11; k++) {
-    const u = 0.62 + rand() * 0.3, v = 0.34 + rand() * 0.36
-    if (offshoreAt(u, v) < 22) continue
-    const [x, z] = toWorld(u, v)
-    if (out.some((s) => Math.hypot(s.x - x, s.z - z) < 30)) continue
-    out.push({ x, z, yaw: Math.PI / 2 + (rand() - 0.5) * 1.2 + (rand() < 0.5 ? 0 : Math.PI), navy: out.length % 3 === 0, phase: rand() * 6 })
+  const out: { x: number; z: number; navy: boolean; phase: number; ax: number; az: number }[] = []
+  const tryAdd = (u0: number, u1: number, v0: number, v1: number, want: number, minOff: number, gap: number) => {
+    const target = out.length + want
+    for (let k = 0; k < 20000 && out.length < target; k++) {
+      const u = u0 + rand() * (u1 - u0), v = v0 + rand() * (v1 - v0)
+      if (offshoreAt(u, v) < minOff) continue
+      const [x, z] = toWorld(u, v)
+      if (out.some((s) => Math.hypot(s.x - x, s.z - z) < gap)) continue
+      out.push({ x, z, navy: out.length % 3 === 0, phase: rand() * 6.28, ax: 6 + rand() * 5, az: 5 + rand() * 5 })
+    }
   }
+  tryAdd(0.62, 0.92, 0.34, 0.70, 11, 22, 30) // the original fleet
+  tryAdd(0.44, 0.75, 0.66, 0.84, 7, 14, 24) // off South Carolina and Georgia
   return out
 }
 
@@ -126,7 +149,7 @@ export default function Props() {
     const { natives, buffalo } = frontierSpots()
     const d = new THREE.Object3D()
     const place = (list: [number, number, number][], s: number) => list.map(([x, yaw, z]) => {
-      d.position.set(x, heightAt(x / 310 + 0.5, z / 726 + 0.5) - 0.05, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(s); d.updateMatrix(); return d.matrix.clone()
+      d.position.set(x, heightAtXZ(x, z) - 0.05, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(s); d.updateMatrix(); return d.matrix.clone()
     })
     return {
       natGeo: nativeGeo(), bufGeo: buffaloGeo(), navyGeo: shipGeo(true), merGeo: shipGeo(false),
@@ -136,15 +159,18 @@ export default function Props() {
   const navy = data.ships.filter((s) => s.navy), mer = data.ships.filter((s) => !s.navy)
   const navyRefs = useRef<(THREE.InstancedMesh | null)[]>([]), merRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const tmp = useMemo(() => ({ o: new THREE.Object3D() }), [])
+  const W = 0.045 // drift angular speed: one slow lap takes ~2.3 minutes
   useFrame((st) => {
     const t = st.clock.elapsedTime
     const upd = (refs: (THREE.InstancedMesh | null)[], list: typeof navy) => {
       for (const mesh of refs) {
         if (!mesh) continue
         list.forEach((s, i) => {
-          const o = tmp.o
-          o.position.set(s.x, WATER_Y + 0.15 + Math.sin(t * 0.9 + s.phase) * 0.12, s.z)
-          o.rotation.set(Math.sin(t * 0.7 + s.phase) * 0.03, s.yaw, Math.sin(t * 0.8 + s.phase * 1.3) * 0.05)
+          const o = tmp.o, a = t * W + s.phase
+          // slow Lissajous drift around its anchor; the bow (-z) points along the velocity
+          const vx = s.ax * W * Math.cos(a), vz = -s.az * W * 0.7 * Math.sin(a * 0.7)
+          o.position.set(s.x + s.ax * Math.sin(a), WATER_Y + 0.15 + Math.sin(t * 0.9 + s.phase) * 0.12, s.z + s.az * Math.cos(a * 0.7))
+          o.rotation.set(Math.sin(t * 0.7 + s.phase) * 0.03, Math.atan2(-vx, -vz), Math.sin(t * 0.8 + s.phase * 1.3) * 0.05)
           o.scale.setScalar(0.9)
           o.updateMatrix(); mesh.setMatrixAt(i, o.matrix)
         })

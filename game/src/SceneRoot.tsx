@@ -54,10 +54,10 @@ const MIN_DIST = 35
 // The ground band is [z - BAND_N d, z + BAND_S d] around the camera target's z; offset the target
 // so Pennsylvania sits at the middle of the frame rather than at the band's far edge.
 const TARGET0 = new THREE.Vector3(PA_X, 0, PA_Z)
-const PAN_X = 140 // horizontal pan limit either side of the colonies' centre, world units
+const PAN_X = 70 // horizontal pan limit either side of the colonies' centre, world units (half of the former 140)
 // The visible band may reach this far past the colonies: some western land and the north-east
 // shore up north, and Florida and the Gulf in the south, but not acres of blank water or terrain.
-const EDGE_N = 60, EDGE_S = 210
+const EDGE_N = 95, EDGE_S = 130 // a little more room above New Hampshire; the bottom stops just past Florida
 
 /** Keeps the pan inside the colonies; re-clamps after every control change and resize. */
 function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl | null> }) {

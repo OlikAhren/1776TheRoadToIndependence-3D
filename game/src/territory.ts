@@ -85,8 +85,8 @@ export function fitOnLand(cx: number, cz: number, w: number, h: number): { x: nu
   return { x: cx, z: cz, scale: 0.5 }
 }
 
-const FRENCH = { key: 'french' as 'french' | 'spanish', text: 'French Territory', px: 52, height: 5.8 }
-const SPANISH = { key: 'spanish' as 'french' | 'spanish', text: 'Spanish Territory', px: 52, height: 5.8 }
+const FRENCH = { key: 'french' as 'french' | 'spanish', text: 'French Territory', px: 66, height: 7.4 }
+const SPANISH = { key: 'spanish' as 'french' | 'spanish', text: 'Spanish Territory', px: 66, height: 7.4 }
 
 /**
  * The two territory words and the flags above them.
@@ -107,8 +107,9 @@ export function territoryWords(): TerritoryWord[] {
   }
   // French: the flag stands above the words, which run west along the coast.
   const french = build(FRENCH, A.french, 0, FRENCH.height / 2 + 7)
-  // Spanish: the flag stands above the words; the words sit a little right of their old spot.
-  const spanish = build(SPANISH, A.spanish, 5.4, SPANISH.height / 2 + 7)
+  // Spanish: the flag stands above the words; the words sit a little right of their old spot, in
+  // the wide part of the Florida peninsula.
+  const spanish = build(SPANISH, A.spanish, 14.1, SPANISH.height / 2 + 7)
   return [french, spanish]
 }
 

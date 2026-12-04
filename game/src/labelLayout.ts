@@ -13,8 +13,9 @@ export const GRAND_HOUSE_R = 14 // Independence Hall (Pennsylvania), doubled
 export const SMALL_HOUSE_COLONIES = new Set(['Rhode Island', 'Connecticut', 'Delaware'])
 /** New Jersey was halved on request (back to the original size). */
 const HALVED = new Set(['New Jersey'])
-/** Owner-requested shrink of individual houses (NH 25% smaller, Massachusetts 55% of its original size). */
-const HOUSE_SHRINK: Record<string, number> = { 'New Hampshire': 0.75, Massachusetts: 0.45, Maryland: 0.75 }
+/** Owner-requested shrink of individual houses (NH 25% smaller, Massachusetts 55% of its original size,
+ *  Maryland three-quarters, Pennsylvania 15% smaller). */
+const HOUSE_SHRINK: Record<string, number> = { 'New Hampshire': 0.75, Massachusetts: 0.45, Maryland: 0.75, Pennsylvania: 0.85 }
 export const houseRadius = (name: string) => (name === 'Pennsylvania' ? GRAND_HOUSE_R : SMALL_HOUSE_COLONIES.has(name) || HALVED.has(name) ? HOUSE_R : BIG_HOUSE_R) * (HOUSE_SHRINK[name] ?? 1)
 /** Size multiplier of a state house relative to the previous (pre-doubling) size. */
 export const houseSizeMul = (name: string) => (SMALL_HOUSE_COLONIES.has(name) || HALVED.has(name) ? 1 : 2) * (HOUSE_SHRINK[name] ?? 1)

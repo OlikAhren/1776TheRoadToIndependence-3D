@@ -118,7 +118,7 @@ function useInstances(geos: THREE.BufferGeometry[], mats: THREE.Material[], matr
 
 // Natives and buffalo mill about the "British Territory" strip (britRibbon.ts, the same strip the label, forest and
 // peaks use, so the forest clearance matches) and a few are scattered across the far west. None stand inside a colony.
-const N_STRIP = 16, B_STRIP = 12, N_FAR = 6, B_FAR = 4
+const N_STRIP = 16, B_STRIP = 12, N_FAR = 7, B_FAR = 9
 function frontierSpots() {
   const rand = mulberry32(1776)
   const R = britRibbon()
@@ -189,14 +189,16 @@ export default function Props() {
     })
     return {
       natGeo: nativeGeo(), bufGeo: buffaloGeo(), navyGeo: shipGeo(true), merGeo: shipGeo(false),
-      natM: place(natives, 1.5), bufM: place(buffalo, 1.5), ships: shipSpots(),
+      natAnchors: natives, bufAnchors: buffalo, ships: shipSpots(),
       gatGeo: gatorGeo(), gatM: place(gatorSpots(), 1.1),
     }
   }, [])
   const navy = data.ships.filter((s) => s.navy), mer = data.ships.filter((s) => !s.navy)
   const navyRefs = useRef<(THREE.InstancedMesh | null)[]>([]), merRefs = useRef<(THREE.InstancedMesh | null)[]>([])
+  const natRefs = useRef<(THREE.InstancedMesh | null)[]>([]), bufRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const tmp = useMemo(() => ({ o: new THREE.Object3D() }), [])
   const W = 0.045 // drift angular speed: one slow lap takes ~2.3 minutes
+  const WALK = 0.12 // the frontier folk and the buffalo wander more briskly than the ships drift
   useFrame((st) => {
     const t = st.clock.elapsedTime
     const upd = (refs: (THREE.InstancedMesh | null)[], list: typeof navy) => {
@@ -215,11 +217,33 @@ export default function Props() {
       }
     }
     upd(navyRefs.current, navy); upd(merRefs.current, mer)
+    // The Native Americans and the buffalo wander around their anchor instead of standing still:
+    // a small lazy circle, facing the way they are moving.
+    const wander = (refs: (THREE.InstancedMesh | null)[], list: [number, number, number][], scale: number) => {
+      list.forEach(([ax, , az], i) => {
+        const o = tmp.o
+        const ph = (ax * 0.37 + az * 0.11) % 6.28
+        const a = t * WALK + ph
+        const rad = 3.5 + ((Math.abs(ax * 13.7) % 4) + 1)
+        const px = ax + Math.cos(a) * rad
+        const pz = az + Math.sin(a * 0.8) * rad * 0.6
+        const vx = -Math.sin(a) * rad
+        const vz = Math.cos(a * 0.8) * rad * 0.48
+        o.position.set(px, heightAtXZ(px, pz) - 0.05, pz)
+        o.rotation.set(0, Math.atan2(vx, vz) + Math.PI, 0)
+        o.scale.setScalar(scale)
+        o.updateMatrix()
+        for (const mesh of refs) if (mesh) mesh.setMatrixAt(i, o.matrix)
+      })
+      for (const mesh of refs) if (mesh) mesh.instanceMatrix.needsUpdate = true
+    }
+    wander(natRefs.current, data.natAnchors, 1.5)
+    wander(bufRefs.current, data.bufAnchors, 1.5)
   })
   return (
     <group>
-      {useInstances(data.natGeo, NAT_MATS, data.natM)}
-      {useInstances(data.bufGeo, BUF_MATS, data.bufM)}
+      {data.natGeo.map((g, m) => <instancedMesh key={'na' + m} ref={(r) => { natRefs.current[m] = r }} args={[g, NAT_MATS[m], data.natAnchors.length]} castShadow frustumCulled={false} />)}
+      {data.bufGeo.map((g, m) => <instancedMesh key={'bf' + m} ref={(r) => { bufRefs.current[m] = r }} args={[g, BUF_MATS[m], data.bufAnchors.length]} castShadow frustumCulled={false} />)}
       {useInstances(data.gatGeo, GATOR_MATS, data.gatM)}
       {data.navyGeo.map((g, m) => <instancedMesh key={'n' + m} ref={(r) => { navyRefs.current[m] = r }} args={[g, SHIP_MATS[m], navy.length]} castShadow frustumCulled={false} />)}
       {data.merGeo.map((g, m) => <instancedMesh key={'m' + m} ref={(r) => { merRefs.current[m] = r }} args={[g, SHIP_MATS[m], mer.length]} castShadow frustumCulled={false} />)}

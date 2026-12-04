@@ -7,7 +7,7 @@ import { heightAtXZ, toWorld, toSheet, isLandAt, WATER_Y, GULF_OF_MEXICO_LABEL }
 import { BRITISH_TERRITORY_LABEL, ATLANTIC_LABEL } from './mapGeometry'
 import { britRibbon } from './britRibbon'
 import { getLayout } from './labelLayout'
-import { flagAnchors } from './Flags'
+import { territoryWords } from './territory'
 
 const FONT = 'Georgia, "Times New Roman", serif'
 
@@ -149,19 +149,14 @@ export default function MapLabels() {
     const gh = gw / gulf.aspect
     const [gx0, gz0] = toWorld(GULF_OF_MEXICO_LABEL.u, GULF_OF_MEXICO_LABEL.v)
     const gf = fitOnSurface(gx0, gz0, gw, gh, false)
-    // "French Territory" / "Spanish Territory": smaller, darker ink flat on the land just west of each flag.
-    const terr = (text: string, anchor: { x: number; z: number }) => {
-      const t = inkTexture(text, 44, 4, '#2b1d12', 0.7, true)
-      const h = 4.2, w = h * t.aspect
-      // the right edge sits ~4 units west of the pole; slide west/north-south until the whole word is on land
-      const f = fitOnSurface(anchor.x - 4 - w / 2, anchor.z, w, h, true)
-      return { tex: t.tex, width: w * f.scale, height: h * f.scale, pos: [f.x, 0, f.z] as [number, number, number] }
-    }
-    const fa = flagAnchors()
-    const frT = terr('French Territory', fa.french), esT = terr('Spanish Territory', fa.spanish)
-    for (const t of [frT, esT]) t.pos[1] = heightAtXZ(t.pos[0], t.pos[2]) + 0.5
+    // "French Territory" / "Spanish Territory": larger, darker ink flat on the land, each with its
+    // flag standing just above it (the shared territory module owns both positions).
+    const terr = territoryWords().map((w) => {
+      const t = inkTexture(w.text, w.px, 4, '#2b1d12', 0.7, true)
+      return { tex: t.tex, width: w.width, height: w.height, pos: [w.x, heightAtXZ(w.x, w.z) + 0.5, w.z] as [number, number, number] }
+    })
     return {
-      terr: [frT, esT],
+      terr,
       gulf: { tex: gulf.tex, width: gw * gf.scale, height: gh * gf.scale, pos: [gf.x, WATER_Y + 0.08, gf.z] as [number, number, number] },
       brit: { tex: brit.tex, geo: bgeo },
       atl: { tex: atl.tex, width: aw * af.scale, height: ah * af.scale, pos: [af.x, WATER_Y + 0.08, af.z] as [number, number, number] },

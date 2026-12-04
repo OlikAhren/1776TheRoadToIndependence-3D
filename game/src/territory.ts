@@ -1,0 +1,122 @@
+// The foreign territories on the map: the French holding on the Gulf coast and the Spanish holding in
+// Florida, each with its flag and its name written flat on the ground.
+//
+// One source of truth for both, because three parts of the scene need to agree: the map labels draw
+// the words, the flags plant their poles, and the mountain range keeps its peaks off the lettering.
+// The flag always stands just above (north of) the words it belongs to.
+import { isLandAt, inlandAt, toWorld, GULF_OF_MEXICO_LABEL } from './terrain'
+import { britRibbon } from './britRibbon'
+
+export interface FlagAnchor { x: number; z: number }
+
+export interface TerritoryWord {
+  key: 'french' | 'spanish'
+  text: string
+  px: number // canvas font size of the lettering
+  height: number // world height of the lettering on the ground
+  width: number // world width of the lettering
+  aspect: number // texture width / height
+  x: number // centre of the word rectangle (world)
+  z: number
+  flag: FlagAnchor
+}
+
+/** First land point at least `inl` units inland, searching from (u, v) in direction (du, dv). */
+export function landNear(u: number, v: number, du: number, dv: number, inl = 8): [number, number] {
+  for (let i = 0; i < 200; i++) {
+    const uu = u + du * i * 0.002, vv = v + dv * i * 0.002
+    if (isLandAt(uu, vv) && inlandAt(uu, vv) >= inl) return [uu, vv]
+  }
+  return [u, v]
+}
+
+/** World positions of the three flag poles (British, French, Spanish). */
+export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanish: FlagAnchor } {
+  const R = britRibbon()
+  // British: just west of the lettering's south end, planted on open land beside the text
+  const bx = R.cx + R.nx * (R.half + 5) - R.dx * R.len * 0.32
+  const bz = R.cz + R.nz * (R.half + 5) - R.dz * R.len * 0.32
+  // French: Gulf coast north of the "Gulf of Mexico" label (a touch north of the water's edge,
+  // so the words below the flag still have solid ground under them).
+  const [fu, fv] = landNear(GULF_OF_MEXICO_LABEL.u - 0.04, 0.82, 0, -1)
+  const [fx, fz] = toWorld(fu, fv)
+  // Spanish: middle of the Florida peninsula
+  const [su, sv] = landNear(0.52, 0.89, 0, 1, 10)
+  const [sx, sz] = toWorld(su, sv)
+  return { british: { x: bx, z: bz }, french: { x: fx, z: fz }, spanish: { x: sx, z: sz } }
+}
+
+/** Text aspect (width / height) of a phrase in the map font, measured once in the browser. */
+const aspectCache = new Map<string, number>()
+export function textAspect(text: string, px: number): number {
+  const key = `${text}|${px}`
+  const hit = aspectCache.get(key)
+  if (hit !== undefined) return hit
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')!
+  ctx.font = `italic bold ${px}px Georgia, "Times New Roman", serif`
+  const w = Math.ceil(ctx.measureText(text).width) + 40
+  const h = Math.ceil(px * 1.6)
+  const aspect = w / h
+  aspectCache.set(key, aspect)
+  return aspect
+}
+
+/**
+ * Largest scale (<= 1) at which a width x height rectangle centred on world (cx, cz) lies entirely on
+ * land. The anchor is slid along a spiral of nearby points until one fits.
+ */
+export function fitOnLand(cx: number, cz: number, w: number, h: number): { x: number; z: number; scale: number } {
+  const fits = (x: number, z: number, sc: number) => {
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 4; j++) {
+      const [u, v] = toWorld(x + (i / 4 - 1) * (w * sc) / 2, z + (j / 2 - 1) * (h * sc) / 2)
+      if (!isLandAt(u, v)) return false
+    }
+    return true
+  }
+  for (let ring = 0; ring < 40; ring++) {
+    const n = ring === 0 ? 1 : 12
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2
+      const x = cx + Math.cos(a) * ring * 4, z = cz + Math.sin(a) * ring * 4
+      for (let sc = 1; sc >= 0.5; sc -= 0.05) if (fits(x, z, sc)) return { x, z, scale: sc }
+    }
+  }
+  return { x: cx, z: cz, scale: 0.5 }
+}
+
+const FRENCH = { key: 'french' as 'french' | 'spanish', text: 'French Territory', px: 52, height: 5.8 }
+const SPANISH = { key: 'spanish' as 'french' | 'spanish', text: 'Spanish Territory', px: 52, height: 5.8 }
+
+/**
+ * The two territory words and the flags above them.
+ * The French words lie west of their flag (the Gulf coast runs north-south there) and the Spanish
+ * words just under theirs, a little to the right of where they used to sit.
+ */
+export function territoryWords(): TerritoryWord[] {
+  const A = flagAnchors()
+  const build = (spec: typeof FRENCH, flag: FlagAnchor, dx: number, dz: number): TerritoryWord => {
+    const aspect = textAspect(spec.text, spec.px)
+    const width = spec.height * aspect
+    const wanted = { x: flag.x + dx - width / 2, z: flag.z + dz }
+    const fit = fitOnLand(wanted.x, wanted.z, width, spec.height)
+    return {
+      key: spec.key, text: spec.text, px: spec.px, height: spec.height * fit.scale,
+      width: width * fit.scale, aspect, x: fit.x, z: fit.z, flag,
+    }
+  }
+  // French: the flag stands above the words, which run west along the coast.
+  const french = build(FRENCH, A.french, 0, FRENCH.height / 2 + 7)
+  // Spanish: the flag stands above the words; the words sit a little right of their old spot.
+  const spanish = build(SPANISH, A.spanish, 5.4, SPANISH.height / 2 + 7)
+  return [french, spanish]
+}
+
+/** True when a world point is clear of the territory words and their flags (no peak may stand there). */
+export function clearOfTerritory(x: number, z: number, words: TerritoryWord[], pad = 3): boolean {
+  for (const w of words) {
+    if (Math.abs(x - w.x) < w.width / 2 + pad && Math.abs(z - w.z) < w.height / 2 + pad) return false
+    if (Math.hypot(x - w.flag.x, z - w.flag.z) < 7) return false
+  }
+  return true
+}

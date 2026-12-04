@@ -5,6 +5,7 @@ import { useMemo } from 'react'
 import { heightAt, isLandAt, inlandAt, colonyIndexAt, toWorld, mulberry32 } from './terrain'
 import { RIDGE, MAP_W } from './mapGeometry'
 import { inBritRibbon } from './britRibbon'
+import { territoryWords, clearOfTerritory } from './territory'
 
 export const MOUNTAIN_COUNT = 240
 // Five staggered rows across a band centred on RIDGE. Row offsets are fractions (-1..1) of the local
@@ -54,6 +55,9 @@ export default function Mountains() {
     }
     const matrices: THREE.Matrix4[] = []
     const dummy = new THREE.Object3D()
+    // The "French Territory" / "Spanish Territory" lettering lies flat on the ground: no peak may
+    // stand on it, and none may hide behind the flag that goes with it.
+    const territory = territoryWords()
     const perRow = Math.ceil(MOUNTAIN_COUNT / ROWS.length)
     const attempts = perRow * ROWS.length * 3
     for (let k = 0; k < attempts && matrices.length < MOUNTAIN_COUNT; k++) {
@@ -90,6 +94,8 @@ export default function Mountains() {
       const [wx, wz] = toWorld(u, v)
       // Peaks never stand in the "British Territory" lettering.
       if (inBritRibbon(wx, wz, 9)) continue
+      // ...nor on the French or Spanish territory words, or on their flags.
+      if (!clearOfTerritory(wx, wz, territory, 4)) continue
       dummy.position.set(wx, heightAt(u, v) - 0.15, wz)
       dummy.rotation.set(0, rand() * Math.PI * 2, 0)
       dummy.scale.set(w, h, w * (0.8 + rand() * 0.4))

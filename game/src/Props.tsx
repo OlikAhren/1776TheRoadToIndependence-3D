@@ -50,6 +50,38 @@ function buffaloGeo() {
   add(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 4), 1, [-1.4, 1.1, 0])
   return mergePerMaterial(parts, BUF_MATS.length)
 }
+// ---------- Alligators ----------
+// A few alligators in the Florida swamps: a long body, a blunt head, a tapering tail and four legs.
+const GATOR_MATS = [std('#3f4a2c'), std('#2c3420'), std('#59613c')]
+function gatorGeo() {
+  const parts: Part[] = []; const add = mk(parts)
+  add(new THREE.BoxGeometry(4.4, 0.7, 1.1), 0, [0, 0.55, 0])            // body
+  add(new THREE.BoxGeometry(1.3, 0.5, 0.8), 0, [2.6, 0.62, 0])          // head
+  add(new THREE.ConeGeometry(0.55, 3.2, 6), 1, [-3.2, 0.45, 0], [0, 0, Math.PI / 2]) // tail
+  for (const [x, z] of [[1.5, 0.55], [1.5, -0.55], [-1.3, 0.55], [-1.3, -0.55]] as [number, number][])
+    add(new THREE.BoxGeometry(0.8, 0.35, 0.3), 2, [x, 0.2, z])          // legs
+  add(new THREE.BoxGeometry(0.9, 0.12, 0.5), 1, [2.9, 0.85, 0])          // brow ridge
+  return mergePerMaterial(parts, GATOR_MATS.length)
+}
+
+/** Alligators in the Florida wetlands: on land, near the shore, never inside a colony. */
+function gatorSpots() {
+  const rand = mulberry32(2307)
+  const out: [number, number, number][] = []
+  const want = 7
+  for (let k = 0; k < 40000 && out.length < want; k++) {
+    const u = 0.42 + rand() * 0.16, v = 0.845 + rand() * 0.085
+    if (!isLandAt(u, v)) continue
+    const inland = inlandAt(u, v)
+    if (inland < 1.5 || inland > 12) continue
+    if (colonyIndexAt(u, v) >= 0) continue
+    const [x, z] = toWorld(u, v)
+    if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 14)) continue
+    out.push([x, rand() * Math.PI * 2, z])
+  }
+  return out
+}
+
 // ---------- Ships ----------
 const SHIP_MATS = [std('#2b2e3a'), std('#6b4a2c'), std('#e9e0c4', 0.95), std('#9a2f2a'), std('#3a2a1c'), std('#c9b27a')]
 // 0 navy hull, 1 merchant hull/deck, 2 sails, 3 red stripe/flag, 4 mast, 5 trim
@@ -158,6 +190,7 @@ export default function Props() {
     return {
       natGeo: nativeGeo(), bufGeo: buffaloGeo(), navyGeo: shipGeo(true), merGeo: shipGeo(false),
       natM: place(natives, 1.5), bufM: place(buffalo, 1.5), ships: shipSpots(),
+      gatGeo: gatorGeo(), gatM: place(gatorSpots(), 1.1),
     }
   }, [])
   const navy = data.ships.filter((s) => s.navy), mer = data.ships.filter((s) => !s.navy)
@@ -187,6 +220,7 @@ export default function Props() {
     <group>
       {useInstances(data.natGeo, NAT_MATS, data.natM)}
       {useInstances(data.bufGeo, BUF_MATS, data.bufM)}
+      {useInstances(data.gatGeo, GATOR_MATS, data.gatM)}
       {data.navyGeo.map((g, m) => <instancedMesh key={'n' + m} ref={(r) => { navyRefs.current[m] = r }} args={[g, SHIP_MATS[m], navy.length]} castShadow frustumCulled={false} />)}
       {data.merGeo.map((g, m) => <instancedMesh key={'m' + m} ref={(r) => { merRefs.current[m] = r }} args={[g, SHIP_MATS[m], mer.length]} castShadow frustumCulled={false} />)}
     </group>

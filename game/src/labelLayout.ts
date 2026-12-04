@@ -11,10 +11,10 @@ export const BIG_HOUSE_R = 10 // houses are now twice as large, except in the sm
 export const GRAND_HOUSE_R = 14 // Independence Hall (Pennsylvania), doubled
 /** Colonies whose state house keeps its original size (they are too small for a doubled one). */
 export const SMALL_HOUSE_COLONIES = new Set(['Rhode Island', 'Connecticut', 'Delaware'])
-/** New Jersey and Maryland were halved on request (back to the original size). */
-const HALVED = new Set(['New Jersey', 'Maryland'])
+/** New Jersey was halved on request (back to the original size). */
+const HALVED = new Set(['New Jersey'])
 /** Owner-requested shrink of individual houses (NH 25% smaller, Massachusetts 55% of its original size). */
-const HOUSE_SHRINK: Record<string, number> = { 'New Hampshire': 0.75, Massachusetts: 0.45 }
+const HOUSE_SHRINK: Record<string, number> = { 'New Hampshire': 0.75, Massachusetts: 0.45, Maryland: 0.75 }
 export const houseRadius = (name: string) => (name === 'Pennsylvania' ? GRAND_HOUSE_R : SMALL_HOUSE_COLONIES.has(name) || HALVED.has(name) ? HOUSE_R : BIG_HOUSE_R) * (HOUSE_SHRINK[name] ?? 1)
 /** Size multiplier of a state house relative to the previous (pre-doubling) size. */
 export const houseSizeMul = (name: string) => (SMALL_HOUSE_COLONIES.has(name) || HALVED.has(name) ? 1 : 2) * (HOUSE_SHRINK[name] ?? 1)
@@ -26,21 +26,23 @@ const LABEL_OVERRIDE: Record<string, { u: number; v: number; width: number }> = 
   'Rhode Island': { u: 0.766, v: 0.3895, width: 10 },
   // Pinned where the automatic fit put them, so the moved state houses sit above the names.
   Pennsylvania: { u: 0.497, v: 0.476, width: 48 },
-  Delaware: { u: 0.612, v: 0.496, width: 15 },
+  Delaware: { u: 0.617, v: 0.496, width: 15 },
   Maryland: { u: 0.535, v: 0.511, width: 28 },
   Virginia: { u: 0.471, v: 0.565, width: 48 },
   'North Carolina': { u: 0.485, v: 0.635, width: 48 },
   Georgia: { u: 0.295, v: 0.748, width: 41 },
   'South Carolina': { u: 0.44, v: 0.705, width: 40 },
+  'New York': { u: 0.53, v: 0.4055, width: 28 },
 }
 /** State houses sit NORTH of the label, so the text stays readable below. */
 const HOUSE_OVERRIDE: Record<string, { u: number; v: number }> = {
   'New Hampshire': { u: 0.680, v: 0.320 }, // middle-top of the state, west of the capital
-  Massachusetts: { u: 0.738, v: 0.373 }, // Boston, a touch west
-  'New York': { u: 0.612, v: 0.418 }, // well south of the name, in the colony's southern lobe
+  Massachusetts: { u: 0.738, v: 0.3705 }, // Boston, a touch west
+  'New York': { u: 0.615, v: 0.393 }, // up where the name used to be
+  'New Jersey': { u: 0.640, v: 0.4647 }, // a little west of Perth Amboy
   Pennsylvania: { u: 0.492, v: 0.438 }, // top-left of the colony
   Delaware: { u: 0.598, v: 0.4825 }, // top-left, just above the name
-  Maryland: { u: 0.525, v: 0.494 }, // top-left of the colony
+  Maryland: { u: 0.525, v: 0.4975 }, // top-left of the colony
   Virginia: { u: 0.470, v: 0.538 }, // centred above the name
   'North Carolina': { u: 0.560, v: 0.614 }, // up and a little west
   Georgia: { u: 0.298, v: 0.725 }, // centred above the name

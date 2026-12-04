@@ -4,8 +4,8 @@
 import * as THREE from 'three'
 import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { britRibbon } from './britRibbon'
-import { toWorld, toSheet, heightAtXZ, isLandAt, inlandAt, GULF_OF_MEXICO_LABEL } from './terrain'
+import { flagAnchors } from './territory'
+import { toSheet, heightAtXZ } from './terrain'
 
 const POLE_H = 11, CLOTH_W = 8, CLOTH_H = 5
 
@@ -46,25 +46,6 @@ const frag = /* glsl */`
     #include <colorspace_fragment>
   }`
 
-/** First land point at least `inl` units inland, searching from (u, v) in direction (du, dv). */
-function landNear(u: number, v: number, du: number, dv: number, inl = 8): [number, number] {
-  for (let i = 0; i < 200; i++) { const uu = u + du * i * 0.002, vv = v + dv * i * 0.002; if (isLandAt(uu, vv) && inlandAt(uu, vv) >= inl) return [uu, vv] }
-  return [u, v]
-}
-
-/** World positions of the three flag poles (British, French, Spanish); MapLabels writes the territory words beside them. */
-export function flagAnchors() {
-  const R = britRibbon()
-  // British: just west of the lettering's south end, planted on open land beside the text
-  const bx = R.cx + R.nx * (R.half + 5) - R.dx * R.len * 0.32, bz = R.cz + R.nz * (R.half + 5) - R.dz * R.len * 0.32
-  // French: Gulf coast directly north of the "Gulf of Mexico" label
-  const [fu, fv] = landNear(GULF_OF_MEXICO_LABEL.u - 0.04, GULF_OF_MEXICO_LABEL.v - 0.03, 0, -1)
-  const [fx, fz] = toWorld(fu, fv)
-  // Spanish: middle of the Florida peninsula
-  const [su, sv] = landNear(0.52, 0.89, 0, 1, 10)
-  const [sx, sz] = toWorld(su, sv)
-  return { british: { x: bx, z: bz }, french: { x: fx, z: fz }, spanish: { x: sx, z: sz } }
-}
 
 export default function Flags() {
   const { flags, timeU } = useMemo(() => {

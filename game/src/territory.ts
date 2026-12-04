@@ -4,7 +4,7 @@
 // One source of truth for both, because three parts of the scene need to agree: the map labels draw
 // the words, the flags plant their poles, and the mountain range keeps its peaks off the lettering.
 // The flag always stands just above (north of) the words it belongs to.
-import { isLandAt, inlandAt, toWorld, GULF_OF_MEXICO_LABEL } from './terrain'
+import { isLandAt, inlandAt, toWorld, MAP_W, MAP_D } from './terrain'
 import { britRibbon } from './britRibbon'
 
 export interface FlagAnchor { x: number; z: number }
@@ -36,9 +36,8 @@ export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanis
   // British: just west of the lettering's south end, planted on open land beside the text
   const bx = R.cx + R.nx * (R.half + 5) - R.dx * R.len * 0.32
   const bz = R.cz + R.nz * (R.half + 5) - R.dz * R.len * 0.32
-  // French: Gulf coast north of the "Gulf of Mexico" label (a touch north of the water's edge,
-  // so the words below the flag still have solid ground under them).
-  const [fu, fv] = landNear(GULF_OF_MEXICO_LABEL.u - 0.04, 0.79, 0, -1)
+  // French: Gulf coast north of the "Gulf of Mexico" label, moved a little down and to the left.
+  const [fu, fv] = landNear(0.252, 0.797, 0, -1)
   const [fx, fz] = toWorld(fu, fv)
   // Spanish: middle of the Florida peninsula
   const [su, sv] = landNear(0.52, 0.89, 0, 1, 10)
@@ -86,6 +85,8 @@ export function fitOnLand(cx: number, cz: number, w: number, h: number, minScale
 }
 
 const FRENCH = { key: 'french' as 'french' | 'spanish', lines: ['French Territory'], px: 110, height: 13 }
+/** Where the French lettering sits (sheet space), independent of the flag pole beside it. */
+const FRENCH_WORD_ANCHOR = { x: (0.26 - 0.5) * MAP_W, z: (0.79 - 0.5) * MAP_D }
 const SPANISH = { key: 'spanish' as 'french' | 'spanish', lines: ['SPANISH', 'TERRITORY'], px: 84, height: 16 }
 
 /**
@@ -108,8 +109,10 @@ export function territoryWords(): TerritoryWord[] {
       width: width * fit.scale, aspect, x: fit.x, z: fit.z, flag,
     }
   }
-  // French: the flag stands above the words, which run west along the coast.
-  const french = build(FRENCH, A.french, 0, FRENCH.height / 2 + 8, true)
+  // French: the flag stands above the words, which run west along the coast. The words keep their
+  // own anchor so moving the pole does not drag the lettering with it.
+  const french = build(FRENCH, FRENCH_WORD_ANCHOR, 0, FRENCH.height / 2 + 8, true)
+  french.flag = A.french
   // Spanish: the flag stands centred directly above the words on the peninsula below it.
   const spanish = build(SPANISH, A.spanish, 0, SPANISH.height / 2 + 4, false, true)
   return [french, spanish]

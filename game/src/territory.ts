@@ -86,7 +86,7 @@ export function fitOnLand(cx: number, cz: number, w: number, h: number, minScale
 }
 
 const FRENCH = { key: 'french' as 'french' | 'spanish', lines: ['French Territory'], px: 110, height: 13 }
-const SPANISH = { key: 'spanish' as 'french' | 'spanish', lines: ['SPANISH', 'TERRITORY'], px: 120, height: 23 }
+const SPANISH = { key: 'spanish' as 'french' | 'spanish', lines: ['SPANISH', 'TERRITORY'], px: 84, height: 16 }
 
 /**
  * The two territory words and the flags above them.
@@ -95,10 +95,11 @@ const SPANISH = { key: 'spanish' as 'french' | 'spanish', lines: ['SPANISH', 'TE
  */
 export function territoryWords(): TerritoryWord[] {
   const A = flagAnchors()
-  const build = (spec: typeof FRENCH, flag: FlagAnchor, dx: number, dz: number, onLand: boolean): TerritoryWord => {
+  const build = (spec: typeof FRENCH, flag: FlagAnchor, dx: number, dz: number, onLand: boolean, centred = false): TerritoryWord => {
     const aspect = textAspect(spec.lines, spec.px)
     const width = spec.height * aspect
-    const wanted = { x: flag.x + dx - width / 2, z: flag.z + dz }
+    // `centred` puts the flag directly above the middle of the words (the rectangle is centred on it).
+    const wanted = { x: centred ? flag.x : flag.x + dx - width / 2, z: flag.z + dz }
     // The French words follow the Gulf coast and stay on land; the Spanish ones sit on the Florida
     // peninsula, which is why they are written on two lines.
     const fit = onLand ? fitOnLand(wanted.x, wanted.z, width, spec.height) : { x: wanted.x, z: wanted.z, scale: 1 }
@@ -109,8 +110,8 @@ export function territoryWords(): TerritoryWord[] {
   }
   // French: the flag stands above the words, which run west along the coast.
   const french = build(FRENCH, A.french, 0, FRENCH.height / 2 + 8, true)
-  // Spanish: the flag stands above the words, which sit on the peninsula below it.
-  const spanish = build(SPANISH, A.spanish, 19, SPANISH.height / 2 + 2, false)
+  // Spanish: the flag stands centred directly above the words on the peninsula below it.
+  const spanish = build(SPANISH, A.spanish, 0, SPANISH.height / 2 + 4, false, true)
   return [french, spanish]
 }
 

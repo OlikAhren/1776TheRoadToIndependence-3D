@@ -1,16 +1,27 @@
-// A few birds circling over the map. Each bird is a body with a head, a beak and a tail, plus two
-// wings that beat up and down, so it reads as a bird from above rather than a flat kite.
+// Birds circling over the map: a dark blue flock and a dark red one, spread evenly across the
+// sheet. Each bird is a body with a head, a beak and a tail, plus two wings that beat up and down,
+// so it reads as a bird from above rather than a flat kite.
 import * as THREE from 'three'
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { heightAtXZ, toWorld } from './terrain'
 
-// Where the flock circles: over the Atlantic off New England, over Pennsylvania, over the
-// Carolinas, over the Gulf and one over the southern colonies.
-const HOMES: [number, number][] = [
-  [0.78, 0.33], [0.60, 0.46], [0.55, 0.62], [0.36, 0.74], [0.45, 0.55], [0.70, 0.50], [0.30, 0.68],
-]
-const BIRD_SCALE = 1.15
+const BIRD_SCALE = 0.575 // half the previous size
+const PER_FLOCK = 7
+
+/** Home points for the flock: two evenly spread rows across the sheet. */
+function makeHomes(): [number, number][] {
+  const out: [number, number][] = []
+  const rand = mulberry32(17760704)
+  for (let row = 0; row < 2; row++) {
+    const v = row === 0 ? 0.32 : 0.62
+    for (let i = 0; i < PER_FLOCK; i++) {
+      const u = 0.30 + (i / (PER_FLOCK - 1)) * 0.50 + (rand() - 0.5) * 0.03
+      out.push([u, v + (rand() - 0.5) * 0.06])
+    }
+  }
+  return out
+}
 
 /** Body, head, beak and tail, merged into one geometry (the bird flies towards +x). */
 function makeBodyGeometry(): THREE.BufferGeometry {
@@ -65,24 +76,41 @@ function makeWingGeometry(mirror: boolean): THREE.BufferGeometry {
   return g
 }
 
-export default function Birds() {
-  const { bodyGeo, wingGeo, wingGeoL, birds } = useMemo(() => {
-    const rand = mulberry32(17760704)
-    const list = HOMES.map(([u, v]) => {
-      const [x, z] = toWorld(u, v)
-      return {
-        x, z,
-        radius: 16 + rand() * 26,
-        speed: 0.05 + rand() * 0.05,
-        phase: rand() * Math.PI * 2,
-        height: 16 + rand() * 10,
-        flap: 3.4 + rand() * 1.6,
-        flapPhase: rand() * Math.PI * 2,
-      }
-    })
-    return { bodyGeo: makeBodyGeometry(), wingGeo: makeWingGeometry(false), wingGeoL: makeWingGeometry(true), birds: list }
-  }, [])
+interface Bird {
+  x: number
+  z: number
+  radius: number
+  speed: number
+  phase: number
+  height: number
+  flap: number
+  flapPhase: number
+}
 
+function makeBirds(homes: [number, number][], seed: number): Bird[] {
+  const rand = mulberry32(seed)
+  return homes.map(([u, v]) => {
+    const [x, z] = toWorld(u, v)
+    return {
+      x, z,
+      radius: 12 + rand() * 22,
+      speed: 0.05 + rand() * 0.05,
+      phase: rand() * Math.PI * 2,
+      height: 14 + rand() * 10,
+      flap: 3.4 + rand() * 1.6,
+      flapPhase: rand() * Math.PI * 2,
+    }
+  })
+}
+
+/** One colour of bird: body plus two beating wings, all instanced. */
+function Flock({ birds, color, bodyGeo, wingGeo, wingGeoL }: {
+  birds: Bird[]
+  color: string
+  bodyGeo: THREE.BufferGeometry
+  wingGeo: THREE.BufferGeometry
+  wingGeoL: THREE.BufferGeometry
+}) {
   const bodyRef = useRef<THREE.InstancedMesh>(null)
   const wingRef = useRef<THREE.InstancedMesh>(null)
   const wingLRef = useRef<THREE.InstancedMesh>(null)
@@ -126,13 +154,33 @@ export default function Birds() {
     wlm.instanceMatrix.needsUpdate = true
   })
 
-  const mat = <meshStandardMaterial color="#1d2b49" roughness={0.8} metalness={0} side={THREE.DoubleSide} flatShading />
+  const mat = <meshStandardMaterial color={color} roughness={0.8} metalness={0} side={THREE.DoubleSide} flatShading />
 
   return (
     <group>
       <instancedMesh ref={bodyRef} args={[bodyGeo, undefined, birds.length]} frustumCulled={false} castShadow>{mat}</instancedMesh>
       <instancedMesh ref={wingRef} args={[wingGeo, undefined, birds.length]} frustumCulled={false} castShadow>{mat}</instancedMesh>
       <instancedMesh ref={wingLRef} args={[wingGeoL, undefined, birds.length]} frustumCulled={false} castShadow>{mat}</instancedMesh>
+    </group>
+  )
+}
+
+export default function Birds() {
+  const { bodyGeo, wingGeo, wingGeoL, blue, red } = useMemo(() => {
+    const homes = makeHomes()
+    // The flock alternates blue and red, so both colours are spread evenly over the map.
+    const blueHomes = homes.filter((_, i) => i % 2 === 0)
+    const redHomes = homes.filter((_, i) => i % 2 === 1)
+    return {
+      bodyGeo: makeBodyGeometry(), wingGeo: makeWingGeometry(false), wingGeoL: makeWingGeometry(true),
+      blue: makeBirds(blueHomes, 17760704), red: makeBirds(redHomes, 991177),
+    }
+  }, [])
+
+  return (
+    <group>
+      <Flock birds={blue} color="#1d2b49" bodyGeo={bodyGeo} wingGeo={wingGeo} wingGeoL={wingGeoL} />
+      <Flock birds={red} color="#6b1f24" bodyGeo={bodyGeo} wingGeo={wingGeo} wingGeoL={wingGeoL} />
     </group>
   )
 }

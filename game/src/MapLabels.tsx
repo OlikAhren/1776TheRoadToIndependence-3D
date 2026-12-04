@@ -7,6 +7,7 @@ import { heightAtXZ, toWorld, toSheet, isLandAt, WATER_Y, GULF_OF_MEXICO_LABEL }
 import { BRITISH_TERRITORY_LABEL, ATLANTIC_LABEL } from './mapGeometry'
 import { britRibbon } from './britRibbon'
 import { getLayout } from './labelLayout'
+import { flagAnchors } from './Flags'
 
 const FONT = 'Georgia, "Times New Roman", serif'
 
@@ -82,15 +83,25 @@ function fitOnSurface(cx: number, cz: number, w: number, h: number, wantLand: bo
   return { x: cx, z: cz, scale: 0.5 }
 }
 
+/** Colony names drawn on two centred lines, at a larger font than the one-line names (Rhode Island's wedge is tiny). */
+const TWO_LINE: Record<string, { lines: string[]; px: number }> = { 'Rhode Island': { lines: ['RHODE', 'ISLAND'], px: 66 } }
+// One texture per colony name, shared by the layout (aspect) and the drawn labels (also used by the forest clearance).
+const colonyTextures = new Map<string, ReturnType<typeof inkTexture>>()
+function colonyTexture(name: string) {
+  if (!colonyTextures.has(name)) {
+    const two = TWO_LINE[name]
+    colonyTextures.set(name, two ? inkTextureLines(two.lines, two.px, 3, '#2b1d12', 0.85) : inkTexture(name.toUpperCase(), 52, 3, '#2b1d12', 0.85))
+  }
+  return colonyTextures.get(name)!
+}
+/** Text aspect of a colony name; pass to getLayout() so every caller shares the same label rectangles. */
+export const colonyLabelAspect = (name: string) => colonyTexture(name).aspect
+
 export default function MapLabels() {
   const items = useMemo(() => {
-    // Build every colony texture first: the layout needs each name's true aspect ratio.
-    const textures = new Map<string, ReturnType<typeof inkTexture>>()
-    const layout = getLayout((name) => {
-      if (!textures.has(name)) textures.set(name, inkTexture(name.toUpperCase(), 52, 3, '#2b1d12', 0.85))
-      return textures.get(name)!.aspect
-    })
-    for (const l of layout.labels) if (!textures.has(l.name)) textures.set(l.name, inkTexture(l.name.toUpperCase(), 52, 3, '#2b1d12', 0.85))
+    const textures = colonyTextures
+    const layout = getLayout(colonyLabelAspect)
+    for (const l of layout.labels) colonyTexture(l.name)
     return layout.labels.map((l) => ({
       key: l.name,
       tex: textures.get(l.name)!.tex,
@@ -138,7 +149,19 @@ export default function MapLabels() {
     const gh = gw / gulf.aspect
     const [gx0, gz0] = toWorld(GULF_OF_MEXICO_LABEL.u, GULF_OF_MEXICO_LABEL.v)
     const gf = fitOnSurface(gx0, gz0, gw, gh, false)
+    // "French Territory" / "Spanish Territory": smaller, darker ink flat on the land just west of each flag.
+    const terr = (text: string, anchor: { x: number; z: number }) => {
+      const t = inkTexture(text, 44, 4, '#2b1d12', 0.7, true)
+      const h = 4.2, w = h * t.aspect
+      // the right edge sits ~4 units west of the pole; slide west/north-south until the whole word is on land
+      const f = fitOnSurface(anchor.x - 4 - w / 2, anchor.z, w, h, true)
+      return { tex: t.tex, width: w * f.scale, height: h * f.scale, pos: [f.x, 0, f.z] as [number, number, number] }
+    }
+    const fa = flagAnchors()
+    const frT = terr('French Territory', fa.french), esT = terr('Spanish Territory', fa.spanish)
+    for (const t of [frT, esT]) t.pos[1] = heightAtXZ(t.pos[0], t.pos[2]) + 0.5
     return {
+      terr: [frT, esT],
       gulf: { tex: gulf.tex, width: gw * gf.scale, height: gh * gf.scale, pos: [gf.x, WATER_Y + 0.08, gf.z] as [number, number, number] },
       brit: { tex: brit.tex, geo: bgeo },
       atl: { tex: atl.tex, width: aw * af.scale, height: ah * af.scale, pos: [af.x, WATER_Y + 0.08, af.z] as [number, number, number] },
@@ -157,6 +180,12 @@ export default function MapLabels() {
       <mesh geometry={extra.brit.geo} renderOrder={4} frustumCulled={false}>
         <meshBasicMaterial map={extra.brit.tex} transparent depthWrite={false} depthTest={false} toneMapped={false} side={THREE.DoubleSide} />
       </mesh>
+      {extra.terr.map((t, i) => (
+        <mesh key={'terr' + i} position={t.pos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
+          <planeGeometry args={[t.width, t.height]} />
+          <meshBasicMaterial map={t.tex} transparent depthWrite={false} depthTest={false} toneMapped={false} />
+        </mesh>
+      ))}
       <mesh position={extra.gulf.pos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
         <planeGeometry args={[extra.gulf.width, extra.gulf.height]} />
         <meshBasicMaterial map={extra.gulf.tex} transparent depthWrite={false} toneMapped={false} />

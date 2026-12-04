@@ -141,6 +141,10 @@ function shipSpots() {
   }
   tryAdd(0.62, 0.92, 0.34, 0.70, 11, 22, 30) // the original fleet
   tryAdd(0.44, 0.75, 0.66, 0.84, 7, 14, 24) // off South Carolina and Georgia
+  // Gulf of Mexico: two ships west of and below the "GULF OF MEXICO" words (label anchored at u 0.30, v 0.90).
+  // The ranges are open Gulf water inside the camera's reach (the left pan limit stops around u 0.27).
+  tryAdd(0.265, 0.30, 0.905, 0.925, 1, 8, 25)
+  tryAdd(0.30, 0.36, 0.94, 0.965, 1, 8, 25)
   return out
 }
 

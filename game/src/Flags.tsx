@@ -52,17 +52,24 @@ function landNear(u: number, v: number, du: number, dv: number, inl = 8): [numbe
   return [u, v]
 }
 
+/** World positions of the three flag poles (British, French, Spanish); MapLabels writes the territory words beside them. */
+export function flagAnchors() {
+  const R = britRibbon()
+  // British: just west of the lettering's south end, planted on open land beside the text
+  const bx = R.cx + R.nx * (R.half + 5) - R.dx * R.len * 0.32, bz = R.cz + R.nz * (R.half + 5) - R.dz * R.len * 0.32
+  // French: Gulf coast directly north of the "Gulf of Mexico" label
+  const [fu, fv] = landNear(GULF_OF_MEXICO_LABEL.u - 0.04, GULF_OF_MEXICO_LABEL.v - 0.03, 0, -1)
+  const [fx, fz] = toWorld(fu, fv)
+  // Spanish: middle of the Florida peninsula
+  const [su, sv] = landNear(0.52, 0.89, 0, 1, 10)
+  const [sx, sz] = toWorld(su, sv)
+  return { british: { x: bx, z: bz }, french: { x: fx, z: fz }, spanish: { x: sx, z: sz } }
+}
+
 export default function Flags() {
   const { flags, timeU } = useMemo(() => {
-    const R = britRibbon()
-    // British: just west of the lettering's south end, planted on open land beside the text
-    const bx = R.cx + R.nx * (R.half + 5) - R.dx * R.len * 0.32, bz = R.cz + R.nz * (R.half + 5) - R.dz * R.len * 0.32
-    // French: Gulf coast directly north of the "Gulf of Mexico" label
-    const [fu, fv] = landNear(GULF_OF_MEXICO_LABEL.u - 0.04, GULF_OF_MEXICO_LABEL.v - 0.03, 0, -1)
-    const [fx, fz] = toWorld(fu, fv)
-    // Spanish: middle of the Florida peninsula
-    const [su, sv] = landNear(0.52, 0.89, 0, 1, 10)
-    const [sx, sz] = toWorld(su, sv)
+    const A = flagAnchors()
+    const { x: bx, z: bz } = A.british, { x: fx, z: fz } = A.french, { x: sx, z: sz } = A.spanish
     const timeU = { value: 0 }
     const mk = (kind: 'gb' | 'fr' | 'es', x: number, z: number, phase: number) => {
       const mat = new THREE.ShaderMaterial({ uniforms: { uTime: timeU, uPhase: { value: phase }, uMap: { value: flagTexture(kind) } }, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide })

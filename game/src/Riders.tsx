@@ -30,6 +30,14 @@ const MATS = [
   new THREE.MeshStandardMaterial({ color: '#c8a27a', roughness: 0.9 }), // 3 skin
   new THREE.MeshStandardMaterial({ color: '#8a5a2b', roughness: 0.85 }), // 4 mailbag
 ]
+/** The carriage has its own cream/tan set (both horses and the buggy); the postal riders keep the brown MATS above. */
+const CARRIAGE_MATS = [
+  new THREE.MeshStandardMaterial({ color: '#e6d8b8', roughness: 0.85 }), // 0 cream horses
+  new THREE.MeshStandardMaterial({ color: '#7a5f3c', roughness: 0.9 }), // 1 legs, wheels, canopy, harness
+  new THREE.MeshStandardMaterial({ color: '#2f4858', roughness: 0.9 }), // 2 driver cloth
+  new THREE.MeshStandardMaterial({ color: '#c8a27a', roughness: 0.9 }), // 3 skin
+  new THREE.MeshStandardMaterial({ color: '#d9c49a', roughness: 0.85 }), // 4 tan buggy body
+]
 function makeHorseParts(carriage = false): THREE.BufferGeometry[] {
   const parts: Part[] = []
   const add = (geo: THREE.BufferGeometry, mat: number, pos: [number, number, number], rotZ = 0) => {
@@ -37,22 +45,32 @@ function makeHorseParts(carriage = false): THREE.BufferGeometry[] {
     geo.translate(pos[0], pos[1], pos[2])
     parts.push({ geo, mat })
   }
-  add(new THREE.CapsuleGeometry(0.55, 1.7, 4, 10), 0, [0, 1.5, 0], Math.PI / 2)
-  add(new THREE.CylinderGeometry(0.24, 0.38, 1.1, 8), 0, [1.15, 2.0, 0], -0.5)
-  add(new THREE.BoxGeometry(0.85, 0.42, 0.36), 0, [1.65, 2.35, 0])
-  for (const [x, z] of [[0.62, 0.34], [0.62, -0.34], [-0.62, 0.34], [-0.62, -0.34]] as [number, number][])
-    add(new THREE.CylinderGeometry(0.13, 0.1, 1.35, 6), 1, [x, 0.72, z])
-  add(new THREE.CapsuleGeometry(0.28, 0.62, 3, 8), 2, [-0.05, 2.55, 0])
-  add(new THREE.SphereGeometry(0.26, 10, 8), 3, [0.02, 3.15, 0])
-  add(new THREE.CylinderGeometry(0.34, 0.36, 0.1, 10), 1, [0.02, 3.38, 0])
-  add(new THREE.BoxGeometry(0.55, 0.45, 0.3), 4, [-0.5, 2.25, 0.42])
+  // The riders' mount; the carriage hitches two of these side by side (no rider on them).
+  const horse = (zo: number) => {
+    const at = (p: [number, number, number]): [number, number, number] => [p[0], p[1], p[2] + zo]
+    add(new THREE.CapsuleGeometry(0.55, 1.7, 4, 10), 0, at([0, 1.5, 0]), Math.PI / 2)
+    add(new THREE.CylinderGeometry(0.24, 0.38, 1.1, 8), 0, at([1.15, 2.0, 0]), -0.5)
+    add(new THREE.BoxGeometry(0.85, 0.42, 0.36), 0, at([1.65, 2.35, 0]))
+    for (const [x, z] of [[0.62, 0.34], [0.62, -0.34], [-0.62, 0.34], [-0.62, -0.34]] as [number, number][])
+      add(new THREE.CylinderGeometry(0.13, 0.1, 1.35, 6), 1, at([x, 0.72, z]))
+    if (carriage) return
+    add(new THREE.CapsuleGeometry(0.28, 0.62, 3, 8), 2, [-0.05, 2.55, 0])
+    add(new THREE.SphereGeometry(0.26, 10, 8), 3, [0.02, 3.15, 0])
+    add(new THREE.CylinderGeometry(0.34, 0.36, 0.1, 10), 1, [0.02, 3.38, 0])
+    add(new THREE.BoxGeometry(0.55, 0.45, 0.3), 4, [-0.5, 2.25, 0.42])
+  }
+  if (carriage) { horse(-0.95); horse(0.95) } else horse(0)
   if (carriage) {
     // The Committee of Five's carriage, hitched behind the horse (which faces +x): a box body, bench, canopy and four wheels.
     add(new THREE.BoxGeometry(3.0, 0.9, 1.7), 4, [-4.4, 1.5, 0])
     add(new THREE.BoxGeometry(0.9, 0.6, 1.5), 2, [-5.0, 2.2, 0])
+    add(new THREE.SphereGeometry(0.3, 10, 8), 3, [-4.9, 3.0, 0]) // the driver's head, under the canopy
     add(new THREE.BoxGeometry(2.2, 0.12, 1.9), 1, [-4.6, 3.6, 0])
     for (const [x, z] of [[-3.4, 0.8], [-3.4, -0.8], [-5.4, 0.8], [-5.4, -0.8]] as [number, number][]) { const w = new THREE.CylinderGeometry(0.75, 0.75, 0.16, 12); w.rotateX(Math.PI / 2); add(w, 1, [x, 0.75, z * 1.15]) }
-    add(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 5), 1, [-1.2, 1.5, 0], Math.PI / 2 * 1)
+    // one trace per horse, joined by a cross-bar at the buggy's front
+    add(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 5), 1, [-1.2, 1.5, -0.95], Math.PI / 2)
+    add(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 5), 1, [-1.2, 1.5, 0.95], Math.PI / 2)
+    { const bar = new THREE.CylinderGeometry(0.06, 0.06, 1.9, 5); bar.rotateX(Math.PI / 2); add(bar, 1, [-2.4, 1.5, 0]) }
     for (const [x, z] of [[-3.7, 0.8], [-3.7, -0.8], [-5.5, 0.8], [-5.5, -0.8]] as [number, number][]) add(new THREE.CylinderGeometry(0.06, 0.06, 1.5, 4), 1, [x, 2.9, z * 1.0])
   }
   return MATS.map((_, m) => {
@@ -83,6 +101,12 @@ function pickPoints(name: string, want: number, rand: () => number): [number, nu
     const [x, z] = toWorld(u, v)
     pts.push({ u, v, x, z })
   }
+  // Bias toward the colony's state house: nearer candidates come first (a little jitter keeps them spread out).
+  const hs = layout.houses.find((h) => h.name === name)
+  if (hs) {
+    const key = new Map(pts.map((p) => [p, Math.hypot(p.x - hs.x, p.z - hs.z) + rand() * 22]))
+    pts.sort((a, b) => key.get(a)! - key.get(b)!)
+  }
   const inside = (x: number, z: number, m: number) => {
     for (let a = 0; a < 8; a++) {
       const [u, v] = toSheet(x + Math.cos(a * Math.PI / 4) * m, z + Math.sin(a * Math.PI / 4) * m)
@@ -98,7 +122,7 @@ function pickPoints(name: string, want: number, rand: () => number): [number, nu
     return true
   }
   // strongest constraints first, then relaxed in steps
-  const levels = [{ m: 6, pad: 5, gap: 16, inl: 5 }, { m: 5, pad: 4, gap: 12, inl: 4 }, { m: 4, pad: 3.5, gap: 9, inl: 3 }, { m: 3.2, pad: 3, gap: 6, inl: 2 }]
+  const levels = [{ m: 6, pad: 5, gap: 16, inl: 5 }, { m: 5, pad: 4, gap: 12, inl: 4 }, { m: 4, pad: 3.5, gap: 9, inl: 3 }, { m: 3.2, pad: 3, gap: 6, inl: 2 }, { m: 2.5, pad: 2.5, gap: 4.5, inl: 1 }]
   for (const lv of levels) {
     for (const p of pts) {
       if (out.length >= want) break
@@ -157,7 +181,7 @@ export default function Riders({ orders: _orders }: { orders?: RiderOrder[] }) {
       ))}
       {/* The one Committee of Five carriage */}
       {cgeos.map((g, m) => (
-        <instancedMesh key={'c' + m} args={[g, MATS[m], 1]} castShadow frustumCulled={false}
+        <instancedMesh key={'c' + m} args={[g, CARRIAGE_MATS[m], 1]} castShadow frustumCulled={false}
           ref={(mesh) => { if (!mesh) return; mesh.setMatrixAt(0, carriageM); mesh.instanceMatrix.needsUpdate = true }} />
       ))}
     </group>

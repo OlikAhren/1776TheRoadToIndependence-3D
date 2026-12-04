@@ -31,6 +31,7 @@ export default function Terrain() {
     const dryPatch = new THREE.Color('#b7ab7c') // dry-grass patches
     const mossPatch = new THREE.Color('#7f9068') // darker meadow patches
     const sand = new THREE.Color('#ead9b0')
+    const snow = new THREE.Color('#eef3f7') // winter white in the far north
     const floor = new THREE.Color('#2f4658') // sea floor: deep blue-grey
     const c = new THREE.Color()
 
@@ -65,6 +66,10 @@ export default function Terrain() {
           const p2 = Math.min(1, Math.max(0, -n1 * 2.2))
           out.lerp(dryPatch, 0.45 * p1).lerp(mossPatch, 0.4 * p2)
           out.multiplyScalar(1 + n2 * 0.22)
+          // Snow: everything north of the Great Lakes, right across to the western edge of the map.
+          // The snow line wanders with the same broad noise, so it does not read as a ruler line.
+          const snowAmt = Math.min(1, Math.max(0, (0.30 - v) / 0.15)) * (0.72 + 0.55 * n1)
+          if (snowAmt > 0) out.lerp(snow, Math.min(0.92, snowAmt * 0.95))
         }
         const offSheet = u < 0 || u > 1 || v < 0 || v > 1
         if (offSheet) {

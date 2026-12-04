@@ -12,10 +12,11 @@ import { colonyLabelAspect } from './MapLabels'
 import { territoryWords, clearOfTerritory } from './territory'
 
 /** Total trees, and the share of each zone. */
-export const TREE_COUNT = 1100
-const RIDGE_SHARE = 0.36 // dense band along the Appalachians (within RIDGE_BAND of the crest, sheet units)
-const WEST_SHARE = 0.27 // broad scatter over British territory, on the sheet
-const FAR_SHARE = 0.355 // far west: the land beyond the sheet's west edge (u < 0)
+export const TREE_COUNT = 1250
+const RIDGE_SHARE = 0.34 // dense band along the Appalachians (within RIDGE_BAND of the crest, sheet units)
+const WEST_SHARE = 0.25 // broad scatter over British territory, on the sheet
+const FAR_SHARE = 0.335 // far west: the land beyond the sheet's west edge (u < 0)
+const SOUTH_SHARE = 0.06 // the southern coast by the Gulf of Mexico (the guessed coastline)
 // the remaining ~1.5% are sparse trees inside the colonies (about 10% of the old share)
 const TREE_SCALE = 2 // trees are twice their former size
 const RIDGE_BAND = 0.03
@@ -88,9 +89,9 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
     // ...and the big "French Territory" / "Spanish Territory" lettering is just as clear.
     const territory = territoryWords()
     const capitals = COLONIES.map((c) => toWorld(c.capital.u, c.capital.v))
-    const quota = { ridge: Math.round(count * RIDGE_SHARE), west: Math.round(count * WEST_SHARE), far: Math.round(count * FAR_SHARE), colony: 0 }
-    quota.colony = count - quota.ridge - quota.west - quota.far
-    const got = { ridge: 0, west: 0, far: 0, colony: 0 }
+    const quota = { ridge: Math.round(count * RIDGE_SHARE), west: Math.round(count * WEST_SHARE), far: Math.round(count * FAR_SHARE), south: Math.round(count * SOUTH_SHARE), colony: 0 }
+    quota.colony = count - quota.ridge - quota.west - quota.far - quota.south
+    const got = { ridge: 0, west: 0, far: 0, south: 0, colony: 0 }
 
     let tries = 0
     while (matrices.length < count && tries < count * 400) {
@@ -103,9 +104,11 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
       if (inlandAt(u, v) < BEACH_W + 2) continue // not on the beach / cliff lip
       const colony = colonyIndexAt(u, v) >= 0
       const nearRidge = distanceToPolyline(u, v, RIDGE) < RIDGE_BAND
-      let zone: 'ridge' | 'west' | 'far' | 'colony'
+      let zone: 'ridge' | 'west' | 'far' | 'south' | 'colony'
       if (nearRidge) zone = 'ridge'
       else if (colony) zone = 'colony'
+      // The southern coast along the Gulf of Mexico: a hand-guessed coastline that was bare.
+      else if (u >= 0 && u < 0.36 && v > 0.78) zone = 'south'
       else zone = u < 0 ? 'far' : 'west'
       if (got[zone] >= quota[zone]) continue
       const [wx, wz] = toWorld(u, v)

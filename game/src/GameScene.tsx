@@ -13,6 +13,7 @@ import Riders from './Riders'
 import Props from './Props'
 import Flags from './Flags'
 import Birds from './Birds'
+import Rivers from './Rivers'
 import { getMapField } from './terrain'
 import { maskTexture } from './textures'
 
@@ -54,6 +55,7 @@ export default function GameScene() {
       <ColonyBorders />
       <Mountains />
       <Forest />
+      <Rivers />
       <MapLabels />
       <StateHouses />
       <Riders />

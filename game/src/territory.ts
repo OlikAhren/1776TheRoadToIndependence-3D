@@ -33,9 +33,10 @@ export function landNear(u: number, v: number, du: number, dv: number, inl = 8):
 /** World positions of the three flag poles (British, French, Spanish). */
 export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanish: FlagAnchor } {
   const R = britRibbon()
-  // British: just west of the lettering's south end, planted on open land beside the text
-  const bx = R.cx + R.nx * (R.half + 5) - R.dx * R.len * 0.32
-  const bz = R.cz + R.nz * (R.half + 5) - R.dz * R.len * 0.32
+  // British: just to the left (west) of the "British Territory" lettering, level with the middle
+  // of the two words.
+  const bx = R.cx + R.nx * (R.half + 2)
+  const bz = R.cz + R.nz * (R.half + 2)
   // French: Gulf coast north of the "Gulf of Mexico" label, moved a little down and to the left.
   const [fu, fv] = landNear(0.252, 0.797, 0, -1)
   const [fx, fz] = toWorld(fu, fv)

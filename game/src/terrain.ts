@@ -429,7 +429,7 @@ export function pacificU(v: number): number {
   // The Oregon / northern California bulge.
   const bulge = -0.10 * Math.exp(-Math.pow((v - 0.33) / 0.16, 2))
   // Southern California pulls back east.
-  const base = -1.10 + 0.10 * Math.min(1, Math.max(0, (v - 0.30) / 0.35))
+  const base = -1.16 + 0.10 * Math.min(1, Math.max(0, (v - 0.30) / 0.35))
   return base + bulge + 0.03 * Math.sin(v * 9.3 + 2.1) + 0.015 * Math.sin(v * 21.7 + 0.4)
 }
 

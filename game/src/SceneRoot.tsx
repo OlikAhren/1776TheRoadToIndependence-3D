@@ -54,7 +54,7 @@ const MIN_DIST = 35
 // The ground band is [z - BAND_N d, z + BAND_S d] around the camera target's z; offset the target
 // so Pennsylvania sits at the middle of the frame rather than at the band's far edge.
 const TARGET0 = new THREE.Vector3(PA_X, 0, PA_Z)
-const PAN_X = 70 // horizontal pan limit either side of the colonies' centre, world units (half of the former 140)
+const PAN_X = 150 // horizontal pan limit either side of the colonies' centre, world units (wide enough to reach the western continent)
 // The visible band may reach this far past the colonies: some western land and the north-east
 // shore up north, and Florida and the Gulf in the south, but not acres of blank water or terrain.
 const EDGE_N = 140, EDGE_S = 130 // more room above New Hampshire (scroll further north); the bottom stops just past Florida

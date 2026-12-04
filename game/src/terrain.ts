@@ -10,6 +10,9 @@
 // scene chunk. That keeps three.js out of the first-paint bundle.
 import { COLONIES, RIDGE, MAP_W, MAP_D, GULF_WEST_RING } from './mapGeometry'
 
+/** Bump when the land mask artwork changes, so browsers fetch the new coastline. */
+export const LANDMASK_VERSION = '3'
+
 export { MAP_W, MAP_D }
 
 // --- Height profile (world units) ------------------------------------------
@@ -310,7 +313,8 @@ export function loadMapField(): Promise<MapField> {
         } catch (e) { reject(e) }
       }
       img.onerror = () => reject(new Error('landmask.png failed to load'))
-      img.src = import.meta.env.BASE_URL + 'landmask.png'
+      // The version query busts the browser cache when the coastline artwork changes.
+      img.src = import.meta.env.BASE_URL + 'landmask.png?v=' + LANDMASK_VERSION
     })
   }
   return loading

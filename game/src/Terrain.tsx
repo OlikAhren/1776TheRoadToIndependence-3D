@@ -75,7 +75,7 @@ export default function Terrain() {
           const snowAmt = snowBand * Math.min(1.2, Math.max(0, 0.55 + 0.75 * n1 + 0.9 * n2 + 0.6 * n3))
           if (snowAmt > 0) {
             // The further north, the brighter and cleaner the snow.
-            const bright = Math.min(1, Math.max(0, (0.18 - v) / 0.18))
+            const bright = Math.min(1, Math.max(0, (0.30 - v) / 0.18))
             out.lerp(snow.clone().lerp(snowBright, bright), Math.min(0.92, snowAmt * 0.95))
           }
         }

@@ -35,12 +35,12 @@ export function ridgeUAt(v: number): number {
 }
 
 // Terrain mesh resolution: cells of ~1.25 world units (MAP_W/GX), square-ish.
-export const GX = 520
+export const GX = 600
 export const GZ = 577
 // The mesh grid reaches well past the sheet on the west (the land continues there, see
 // computeHeights), the north, the east and the south, so no pan or zoom shows a bare edge.
 // Cells are ~1.7 world units: 2.35 * 310 / 430 in x, 1.35 * 726 / 577 in z.
-export const GRID_U0 = -1.45, GRID_U1 = 1.45, GRID_V0 = -0.2, GRID_V1 = 1.15
+export const GRID_U0 = -1.75, GRID_U1 = 1.45, GRID_V0 = -0.2, GRID_V1 = 1.15
 export const gridU = (i: number) => GRID_U0 + (i / GX) * (GRID_U1 - GRID_U0)
 export const gridV = (j: number) => GRID_V0 + (j / GZ) * (GRID_V1 - GRID_V0)
 
@@ -427,9 +427,9 @@ const GULF_COAST_DIST = (x: number, z: number) => distanceToPolyline(x, z, GULF_
  */
 export function pacificU(v: number): number {
   // The Oregon / northern California bulge.
-  const bulge = -0.10 * Math.exp(-Math.pow((v - 0.33) / 0.16, 2))
+  const bulge = -0.12 * Math.exp(-Math.pow((v - 0.33) / 0.16, 2))
   // Southern California pulls back east.
-  const base = -1.16 + 0.10 * Math.min(1, Math.max(0, (v - 0.30) / 0.35))
+  const base = -1.42 + 0.10 * Math.min(1, Math.max(0, (v - 0.30) / 0.35))
   return base + bulge + 0.03 * Math.sin(v * 9.3 + 2.1) + 0.015 * Math.sin(v * 21.7 + 0.4)
 }
 

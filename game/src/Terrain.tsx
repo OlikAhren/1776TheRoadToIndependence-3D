@@ -3,7 +3,7 @@
 // (British territory) stays neutral parchment/olive.
 import * as THREE from 'three'
 import { useMemo } from 'react'
-import { getMapField, GX, GZ, gridU, gridV, toWorld, colonyIndexAt, COLONY_SHAPES, SHORE_H, SEA_FLOOR, BEACH_W, ridgeUAt, fbm } from './terrain'
+import { getMapField, GX, GZ, gridU, gridV, toWorld, colonyIndexAt, COLONY_SHAPES, SHORE_H, SEA_FLOOR, BEACH_W, ridgeUAt, fbm, pacificU, MAP_W } from './terrain'
 import { makeParchment } from './parchment'
 import { usePalette } from './palette'
 
@@ -74,6 +74,11 @@ export default function Terrain() {
         const offSheet = u < 0 || u > 1 || v < 0 || v > 1
         if (offSheet) {
           britain(c)
+          // A sandy lip along the best-guess Pacific coast in the far west.
+          if (u < -1) {
+            const coast = (u - pacificU(v)) * MAP_W
+            if (coast >= 0 && coast < BEACH_W) c.lerp(sand, 0.85 * (1 - coast / BEACH_W))
+          }
         } else if (h <= SEA_FLOOR + 0.5) {
           c.copy(floor)
         } else {

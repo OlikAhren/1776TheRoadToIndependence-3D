@@ -35,12 +35,12 @@ export function ridgeUAt(v: number): number {
 }
 
 // Terrain mesh resolution: cells of ~1.25 world units (MAP_W/GX), square-ish.
-export const GX = 430
+export const GX = 520
 export const GZ = 577
 // The mesh grid reaches well past the sheet on the west (the land continues there, see
 // computeHeights), the north, the east and the south, so no pan or zoom shows a bare edge.
 // Cells are ~1.7 world units: 2.35 * 310 / 430 in x, 1.35 * 726 / 577 in z.
-export const GRID_U0 = -0.9, GRID_U1 = 1.45, GRID_V0 = -0.2, GRID_V1 = 1.15
+export const GRID_U0 = -1.45, GRID_U1 = 1.45, GRID_V0 = -0.2, GRID_V1 = 1.15
 export const gridU = (i: number) => GRID_U0 + (i / GX) * (GRID_U1 - GRID_U0)
 export const gridV = (j: number) => GRID_V0 + (j / GZ) * (GRID_V1 - GRID_V0)
 
@@ -419,6 +419,15 @@ const smooth01 = (t: number) => { const c = Math.min(1, Math.max(0, t)); return 
 const GULF_COAST_WORLD: Pt[] = GULF_WEST_RING.slice(1, -2).map(([u, v]) => toWorld(u, v))
 const GULF_COAST_DIST = (x: number, z: number) => distanceToPolyline(x, z, GULF_COAST_WORLD)
 
+/**
+ * The best guess at the western shore of the continent: a gentle Pacific coast west of the Gulf
+ * coast ring's straight closing edge, so the land keeps running out to the left of the map with a
+ * natural-looking edge instead of a ruled line.
+ */
+export function pacificU(v: number): number {
+  return -1.06 + 0.06 * Math.sin(v * 4.7 + 0.6) + 0.03 * Math.sin(v * 9.3 + 2.1)
+}
+
 function computeHeights(f: MapField): Float32Array {
   const nx = GX + 1, nz = GZ + 1
   const heights = new Float32Array(nx * nz)
@@ -432,14 +441,28 @@ function computeHeights(f: MapField): Float32Array {
       // past the other edges the edge pixels continue, so the northern land runs off the sheet.
       // Outside the sheet: east of it is open Atlantic; WEST of it the land simply continues
       // (the mask has no data there, and clamping its edge column would leave water-coloured holes
-      // wherever a lake touches the edge). North of the sheet is sea; south of it the edge row continues.
+      // wherever a lake touches the edge). North of the sheet is the North Atlantic on the eastern
+      // side and open country on the western side; south of it the edge row continues.
       // West of the sheet the land ends on the real US Gulf coast (GULF_WEST_RING, from Natural Earth
-      // via tools/gulf-west.mjs); beyond it is open Gulf water that opens to the south-west.
-      if (u > 1 || v < 0 || (u >= 0 && sampleBilinear(landF, f.W, f.H, u, v) <= 0.5)) { heights[j * nx + i] = SEA_FLOOR; continue }
-      if (u < 0 && !pointInRing(u, v, GULF_WEST_RING)) { heights[j * nx + i] = SEA_FLOOR; continue }
+      // via tools/gulf-west.mjs); beyond that ring the best-guess Pacific coast (pacificU) runs down
+      // the far west, so the continent keeps going to the left of the map.
+      const inRing = u < 0 && pointInRing(u, v, GULF_WEST_RING)
+      const pacD = (u - pacificU(v)) * MAP_W // world units east of the Pacific coast
+      if (u > 1 || (u >= 0 && sampleBilinear(landF, f.W, f.H, u, v) <= 0.5)) { heights[j * nx + i] = SEA_FLOOR; continue }
+      if (v < 0 && u >= 0.1) { heights[j * nx + i] = SEA_FLOOR; continue } // the North Atlantic
+      // West of the sheet: in the Gulf latitudes the land ends on the real Mexican coast (the ring);
+      // further north it ends on the best-guess Pacific coast, so the continent has a natural edge.
+      if (u < 0 && !(v >= 0.845 ? inRing : pacD > 0)) { heights[j * nx + i] = SEA_FLOOR; continue }
       // Distance inland: the sampled value, plus (for west of the sheet) the distance past the edge,
       // so the plateau eases in smoothly across the sheet's west edge instead of stepping.
-      const d = u < 0 ? Math.min(Math.max(sampleBilinear(f.inland, f.W, f.H, 0, v), 0) + -u * MAP_W + SHORE_EASE * 0.5, GULF_COAST_DIST(x, z)) : sampleBilinear(f.inland, f.W, f.H, u, v)
+      const d = u < 0
+        ? Math.min(
+            Math.max(sampleBilinear(f.inland, f.W, f.H, 0, v), 0) + -u * MAP_W + SHORE_EASE * 0.5,
+            inRing ? GULF_COAST_DIST(x, z) : Infinity,
+            Math.max(0, pacD),
+            v < 0 ? -v * MAP_D + SHORE_EASE * 0.5 : Infinity,
+          )
+        : sampleBilinear(f.inland, f.W, f.H, u, v)
       const t = smooth01(d / SHORE_EASE) // 0 at the shore, 1 once SHORE_EASE units inland
       let h = SHORE_H + (INLAND_H - SHORE_H) * t
       // Gentle plateau noise; damped at the shore so the lip stays near SHORE_H.

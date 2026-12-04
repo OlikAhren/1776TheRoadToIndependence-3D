@@ -12,7 +12,7 @@ import { colonyLabelAspect } from './MapLabels'
 import { territoryWords, clearOfTerritory } from './territory'
 
 /** Total trees, and the share of each zone. */
-export const TREE_COUNT = 1250
+export const TREE_COUNT = 1450
 const RIDGE_SHARE = 0.34 // dense band along the Appalachians (within RIDGE_BAND of the crest, sheet units)
 const WEST_SHARE = 0.25 // broad scatter over British territory, on the sheet
 const FAR_SHARE = 0.335 // far west: the land beyond the sheet's west edge (u < 0)
@@ -96,8 +96,8 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
     let tries = 0
     while (matrices.length < count && tries < count * 400) {
       tries++
-      // Candidates over the whole sheet; the zone tests below decide what is kept.
-      const u = -0.65 + rand() * 1.65, v = rand()
+      // Candidates over the whole sheet and the land west of it; the zone tests decide what is kept.
+      const u = -1.35 + rand() * 2.35, v = rand()
       if (!isLandAt(u, v)) continue // also excludes the lakes and the sea
       if (u > 1 || (u < 0 && v > 0.8)) continue
       { const [bx, bz] = toWorld(u, v); if (inBritRibbon(bx, bz)) continue } // keep the BRITISH TERRITORY lettering clear

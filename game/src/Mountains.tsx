@@ -8,6 +8,21 @@ import { inBritRibbon } from './britRibbon'
 import { territoryWords, clearOfTerritory } from './territory'
 
 export const MOUNTAIN_COUNT = 240
+/** The western range: a second rocky chain out on the far side of the continent. */
+export const WEST_MOUNTAIN_COUNT = 170
+/**
+ * The crest of the western range, in sheet space: a north-south chain well west of the
+ * "British Territory" lettering, with a slow wander so it is not a ruled line.
+ */
+export const WEST_RIDGE: [number, number][] = (() => {
+  const pts: [number, number][] = []
+  for (let i = 0; i <= 14; i++) {
+    const v = -0.18 + (i / 14) * 1.0
+    const u = -0.52 + 0.07 * Math.sin(v * 7.3 + 0.8) + 0.035 * Math.sin(v * 15.1 + 1.7)
+    pts.push([u, v])
+  }
+  return pts
+})()
 // Five staggered rows across a band centred on RIDGE. Row offsets are fractions (-1..1) of the local
 // half-width, which itself wanders between HALF_MIN and HALF_MAX sheet units (0.06-0.10 either side),
 // so the range has irregular width instead of reading as a line.
@@ -45,63 +60,70 @@ function makePeakGeometry(sides: number, seed: number): THREE.BufferGeometry {
 
 export default function Mountains() {
   const { geometry, matrices } = useMemo(() => {
-    const rand = mulberry32(1776)
-    // Cumulative arc length along the RIDGE (sheet units).
-    const segLen: number[] = []
-    let total = 0
-    for (let i = 0; i < RIDGE.length - 1; i++) {
-      const l = Math.hypot(RIDGE[i + 1][0] - RIDGE[i][0], RIDGE[i + 1][1] - RIDGE[i][1])
-      segLen.push(l); total += l
-    }
     const matrices: THREE.Matrix4[] = []
     const dummy = new THREE.Object3D()
     // The "French Territory" / "Spanish Territory" lettering lies flat on the ground: no peak may
     // stand on it, and none may hide behind the flag that goes with it.
     const territory = territoryWords()
-    const perRow = Math.ceil(MOUNTAIN_COUNT / ROWS.length)
-    const attempts = perRow * ROWS.length * 3
-    for (let k = 0; k < attempts && matrices.length < MOUNTAIN_COUNT; k++) {
-      const row = k % ROWS.length
-      const idxInRow = Math.floor(k / ROWS.length)
-      // Position along the crest: even spacing + jitter, odd rows shifted half a step (staggered).
-      const along = (idxInRow + 0.5 + (row % 2 ? 0.5 : 0) + (rand() - 0.5) * 0.9) / (perRow * 1.0)
-      let s = Math.max(0, Math.min(total - 1e-6, (along % 1) * total))
-      const sFrac = s / total
-      let i = 0
-      while (s > segLen[i]) { s -= segLen[i]; i++ }
-      const t = s / segLen[i]
-      const [ax, ay] = RIDGE[i], [bx, by] = RIDGE[i + 1]
-      const tx = bx - ax, ty = by - ay
-      const tl = Math.hypot(tx, ty)
-      const px = -ty / tl, py = tx / tl // unit normal to the crest (sheet space)
-      // Local half-width: a slow sine wanders between HALF_MIN and HALF_MAX along the crest.
-      const half = HALF_MIN + (HALF_MAX - HALF_MIN) * (0.5 + 0.5 * Math.sin(sFrac * 23 + 1.3) * Math.cos(sFrac * 9))
-      const off = ROWS[row] * half + (rand() - 0.5) * 0.03
-      const u = ax + tx * t + px * off
-      const v = ay + ty * t + py * off
-      // Height varies along the range (slow swell) and is taller toward the centre line.
-      const swell = 0.5 + 0.5 * Math.sin(sFrac * 17 + 0.4)
-      const centre = 1 - Math.min(1, Math.abs(off) / HALF_MAX) * 0.5
-      const q = Math.min(1, Math.max(0, 0.15 + 0.45 * swell * centre + 0.4 * rand()))
-      const h = MIN_H + q * (MAX_H - MIN_H)
-      const w = h * (0.9 + rand() * 0.6)
-      const reach = (w * 0.5) / MAP_W + 0.004 // sheet-u footprint radius plus a small margin
-      // Must be land, off the beach, and clear of every colony polygon (centre + 4 footprint points):
-      // the range never covers a colony.
-      if (!isLandAt(u, v) || inlandAt(u, v) < 5) continue
-      if (colonyIndexAt(u, v) >= 0 || colonyIndexAt(u + reach, v) >= 0 || colonyIndexAt(u - reach, v) >= 0 ||
-          colonyIndexAt(u, v + reach * 0.5) >= 0 || colonyIndexAt(u, v - reach * 0.5) >= 0) continue
-      const [wx, wz] = toWorld(u, v)
-      // Peaks never stand in the "British Territory" lettering.
-      if (inBritRibbon(wx, wz, 9)) continue
-      // ...nor on the French or Spanish territory words, or on their flags.
-      if (!clearOfTerritory(wx, wz, territory, 4)) continue
-      dummy.position.set(wx, heightAt(u, v) - 0.15, wz)
-      dummy.rotation.set(0, rand() * Math.PI * 2, 0)
-      dummy.scale.set(w, h, w * (0.8 + rand() * 0.4))
-      dummy.updateMatrix()
-      matrices.push(dummy.matrix.clone())
+
+    // Walk one crest, dropping peaks along it: the Appalachian chain and the western range.
+    const placeRange = (crest: [number, number][], want: number, seed: number, halfMin: number, halfMax: number) => {
+      const r = mulberry32(seed)
+      const segLen: number[] = []
+      let total = 0
+      for (let i = 0; i < crest.length - 1; i++) {
+        const l = Math.hypot(crest[i + 1][0] - crest[i][0], crest[i + 1][1] - crest[i][1])
+        segLen.push(l); total += l
+      }
+      if (total <= 0) return
+      const perRow = Math.ceil(want / ROWS.length)
+      const attempts = perRow * ROWS.length * 3
+      for (let k = 0; k < attempts; k++) {
+        const row = k % ROWS.length
+        const idxInRow = Math.floor(k / ROWS.length)
+        // Position along the crest: even spacing + jitter, odd rows shifted half a step (staggered).
+        const along = (idxInRow + 0.5 + (row % 2 ? 0.5 : 0) + (r() - 0.5) * 0.9) / (perRow * 1.0)
+        let s = Math.max(0, Math.min(total - 1e-6, (along % 1) * total))
+        const sFrac = s / total
+        let i = 0
+        while (s > segLen[i]) { s -= segLen[i]; i++ }
+        const t = s / segLen[i]
+        const [ax, ay] = crest[i], [bx, by] = crest[i + 1]
+        const tx = bx - ax, ty = by - ay
+        const tl = Math.hypot(tx, ty)
+        const px = -ty / tl, py = tx / tl // unit normal to the crest (sheet space)
+        // Local half-width: a slow sine wandens between halfMin and halfMax along the crest.
+        const half = halfMin + (halfMax - halfMin) * (0.5 + 0.5 * Math.sin(sFrac * 23 + 1.3) * Math.cos(sFrac * 9))
+        const off = ROWS[row] * half + (r() - 0.5) * 0.03
+        const u = ax + tx * t + px * off
+        const v = ay + ty * t + py * off
+        // Height varies along the range (slow swell) and is taller toward the centre line.
+        const swell = 0.5 + 0.5 * Math.sin(sFrac * 17 + 0.4)
+        const centre = 1 - Math.min(1, Math.abs(off) / halfMax) * 0.5
+        const q = Math.min(1, Math.max(0, 0.15 + 0.45 * swell * centre + 0.4 * r()))
+        const h = MIN_H + q * (MAX_H - MIN_H)
+        const w = h * (0.9 + r() * 0.6)
+        const reach = (w * 0.5) / MAP_W + 0.004 // sheet-u footprint radius plus a small margin
+        // Must be land, off the beach, and clear of every colony polygon (centre + 4 footprint points):
+        // the range never covers a colony.
+        if (!isLandAt(u, v) || inlandAt(u, v) < 5) continue
+        if (colonyIndexAt(u, v) >= 0 || colonyIndexAt(u + reach, v) >= 0 || colonyIndexAt(u - reach, v) >= 0 ||
+            colonyIndexAt(u, v + reach * 0.5) >= 0 || colonyIndexAt(u, v - reach * 0.5) >= 0) continue
+        const [wx, wz] = toWorld(u, v)
+        // Peaks never stand in the "British Territory" lettering.
+        if (inBritRibbon(wx, wz, 9)) continue
+        // ...nor on the French or Spanish territory words, or on their flags.
+        if (!clearOfTerritory(wx, wz, territory, 4)) continue
+        dummy.position.set(wx, heightAt(u, v) - 0.15, wz)
+        dummy.rotation.set(0, r() * Math.PI * 2, 0)
+        dummy.scale.set(w, h, w * (0.8 + r() * 0.4))
+        dummy.updateMatrix()
+        matrices.push(dummy.matrix.clone())
+      }
     }
+    placeRange(RIDGE, MOUNTAIN_COUNT, 1776, HALF_MIN, HALF_MAX)
+    // The western range: the same rocky peaks, a little wider apart and taller.
+    placeRange(WEST_RIDGE, WEST_MOUNTAIN_COUNT, 8842, 0.05, 0.09)
     return { geometry: makePeakGeometry(6, 1776), matrices }
   }, [])
 

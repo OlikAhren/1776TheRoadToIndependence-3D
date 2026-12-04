@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { useMemo } from 'react'
 import { isLandAt, ridgeUAt, toWorld, heightAtXZ, mulberry32, type Pt } from './terrain'
 
-const RIVER_W = 0.9
+const RIVER_W = 0.55
 const LIFT = 0.5
 /** How far west of the crest the rivers start, in sheet units (past the lettering's edge). */
 const WEST_OF_RIBBON = 0.15
@@ -72,7 +72,7 @@ export default function Rivers() {
 
   return (
     <mesh geometry={geometry} renderOrder={2} frustumCulled={false}>
-      <meshBasicMaterial color="#3f6f8f" transparent opacity={0.92} toneMapped={false} />
+      <meshBasicMaterial color="#24506e" transparent opacity={0.95} toneMapped={false} />
     </mesh>
   )
 }

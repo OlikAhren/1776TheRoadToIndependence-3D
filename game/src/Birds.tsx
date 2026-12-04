@@ -7,8 +7,7 @@ import { useFrame } from '@react-three/fiber'
 import { heightAtXZ, toWorld } from './terrain'
 
 const BIRD_SCALE = 0.8625 // 50% bigger than the half-size birds
-const PER_FLOCK = 35
-const HOME_COLS = 10, HOME_ROWS = 7
+const HOME_COLS = 10, HOME_ROWS = 7 // 70 homes in all: 35 dark blue birds and 35 dark red ones
 
 /** Home points for the flock: an even grid over the whole sheet, with a little jitter. */
 function makeHomes(): [number, number][] {

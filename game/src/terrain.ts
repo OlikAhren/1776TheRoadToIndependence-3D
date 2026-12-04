@@ -420,12 +420,17 @@ const GULF_COAST_WORLD: Pt[] = GULF_WEST_RING.slice(1, -2).map(([u, v]) => toWor
 const GULF_COAST_DIST = (x: number, z: number) => distanceToPolyline(x, z, GULF_COAST_WORLD)
 
 /**
- * The best guess at the western shore of the continent: a gentle Pacific coast west of the Gulf
- * coast ring's straight closing edge, so the land keeps running out to the left of the map with a
- * natural-looking edge instead of a ruled line.
+ * The best guess at the western shore of the continent: the Pacific coast, west of the Gulf coast
+ * ring's straight closing edge. It bulges out to the west around Oregon and northern California and
+ * draws back east along southern California, with a light wiggle so the edge never reads as a
+ * ruled line.
  */
 export function pacificU(v: number): number {
-  return -1.06 + 0.06 * Math.sin(v * 4.7 + 0.6) + 0.03 * Math.sin(v * 9.3 + 2.1)
+  // The Oregon / northern California bulge.
+  const bulge = -0.10 * Math.exp(-Math.pow((v - 0.33) / 0.16, 2))
+  // Southern California pulls back east.
+  const base = -1.10 + 0.10 * Math.min(1, Math.max(0, (v - 0.30) / 0.35))
+  return base + bulge + 0.03 * Math.sin(v * 9.3 + 2.1) + 0.015 * Math.sin(v * 21.7 + 0.4)
 }
 
 function computeHeights(f: MapField): Float32Array {

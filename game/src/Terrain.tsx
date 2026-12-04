@@ -60,6 +60,7 @@ export default function Terrain() {
         const grad = Math.min(1, gW * 0.85 + gN)
         const n1 = fbm(x * 0.035 + 200, z * 0.035, 3) // broad, ~+-0.3
         const n2 = fbm(x * 0.16 - 50, z * 0.16 + 80, 2) // fine mottling
+        const n3 = fbm(x * 0.07 + 900, z * 0.07 - 400, 3) // middle scale, for the broken snow line
         const britain = (out: THREE.Color) => {
           out.copy(paper).lerp(olive, 0.38).lerp(farWest, 0.15 + 0.7 * grad)
           const p1 = Math.min(1, Math.max(0, n1 * 2.2))
@@ -67,8 +68,10 @@ export default function Terrain() {
           out.lerp(dryPatch, 0.45 * p1).lerp(mossPatch, 0.4 * p2)
           out.multiplyScalar(1 + n2 * 0.22)
           // Snow: everything north of the Great Lakes, right across to the western edge of the map.
-          // The snow line wanders with the same broad noise, so it does not read as a ruler line.
-          const snowAmt = Math.min(1, Math.max(0, (0.30 - v) / 0.15)) * (0.72 + 0.55 * n1)
+          // The snow line wanders with three different scales of noise, so the edge of the snow is
+          // broken and random rather than a ruled line.
+          const snowBand = Math.min(1, Math.max(0, (0.34 - v) / 0.16))
+          const snowAmt = snowBand * Math.min(1.2, Math.max(0, 0.55 + 0.75 * n1 + 0.9 * n2 + 0.6 * n3))
           if (snowAmt > 0) out.lerp(snow, Math.min(0.92, snowAmt * 0.95))
         }
         const offSheet = u < 0 || u > 1 || v < 0 || v > 1

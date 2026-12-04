@@ -63,7 +63,8 @@ function riverPath(v0: number, phase: number): Pt[] {
 export default function Rivers() {
   const geometry = useMemo(() => {
     const rand = mulberry32(17760201)
-    const starts = [0.33, 0.39, 0.45, 0.50, 0.56, 0.62]
+    // Five rivers, with a clear gap in the middle of the group.
+    const starts = [0.33, 0.39, 0.45, 0.56, 0.62]
     const lines = starts
       .map((v) => riverPath(v, rand() * 6.28))
       .filter((p) => p.length > 12)

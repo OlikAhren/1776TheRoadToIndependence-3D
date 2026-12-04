@@ -6,7 +6,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { heightAtXZ, toWorld } from './terrain'
 
-const BIRD_SCALE = 0.575 // half the previous size
+const BIRD_SCALE = 0.8625 // 50% bigger than the half-size birds
 const PER_FLOCK = 7
 
 /** Home points for the flock: two evenly spread rows across the sheet. */

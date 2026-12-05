@@ -123,6 +123,11 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
       if (tooClose) continue
       if (nameBoxes.some((l) => Math.abs(wx - l.x) < l.width / 2 + 2 && Math.abs(wz - l.z) < l.height / 2 + 2)) continue
       if (!clearOfTerritory(wx, wz, territory, 5)) continue
+      // The lone tree at the bottom of New Hampshire is gone.
+      {
+        const [tu, tv] = [u, v]
+        if (Math.abs(tu - 0.6765) < 0.012 && Math.abs(tv - 0.3635) < 0.006) continue
+      }
       got[zone]++
 
       const h = heightAt(u, v)

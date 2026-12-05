@@ -131,8 +131,8 @@ function shipGeo(navy: boolean) {
 
 // Natives and buffalo mill about the "British Territory" strip (britRibbon.ts, the same strip the label, forest and
 // peaks use, so the forest clearance matches) and a few are scattered across the far west. None stand inside a colony.
-const N_STRIP = 16, B_STRIP = 6, N_FAR = 7, B_FAR = 9
-const B_MIDDLE = 8 // buffalo scattered evenly through the middle of the map
+const N_STRIP = 16, B_STRIP = 12, N_FAR = 7, B_FAR = 6
+const B_MIDDLE = 12 // buffalo scattered evenly through the middle of the map, further west
 function frontierSpots() {
   const rand = mulberry32(1776)
   const R = britRibbon()
@@ -155,9 +155,12 @@ function frontierSpots() {
     const x = R.cx + R.dx * s + R.nx * t, z = R.cz + R.dz * s + R.nz * t
     if (!okAt(x, z, 9)) continue
     if (buffalo.length < B_STRIP && (natives.length >= N_STRIP || rand() < 0.42)) {
+      // The herd grazes around the lettering, never on top of it.
+      if (inBritRibbon(x, z, 15)) continue
       put(buffalo, x, z)
       for (let j = 0; j < 2 && buffalo.length < B_STRIP; j++) {
         const a = rand() * 6.28, d = 6 + rand() * 3, bx = x + Math.cos(a) * d, bz = z + Math.sin(a) * d
+        if (inBritRibbon(bx, bz, 15)) continue
         if (okAt(bx, bz, 5)) put(buffalo, bx, bz)
       }
     } else if (natives.length < N_STRIP) put(natives, x, z)
@@ -171,11 +174,11 @@ function frontierSpots() {
     if (heightAtXZ(x, z) < 0.5) continue
     if (bf < B_FAR && (nf >= N_FAR || rand() < 0.4)) { put(buffalo, x, z); bf++ } else if (nf < N_FAR) { put(natives, x, z); nf++ }
   }
-  // Half the old British Territory herd moved out: these are scattered evenly through the middle
-  // of the map, between the colonies and the western range.
+  // The other half of the herd: scattered evenly through the middle of the map, further west,
+  // between the colonies and the western range.
   let bm = 0
   for (let k = 0; k < 40000 && bm < B_MIDDLE; k++) {
-    const u = 0.06 + rand() * 0.42, v = 0.22 + rand() * 0.46
+    const u = -0.22 + rand() * 0.44, v = 0.22 + rand() * 0.46
     if (!isLandAt(u, v)) continue
     if (inlandAt(u, v) < 6) continue
     if (colonyIndexAt(u, v) >= 0) continue
@@ -217,17 +220,20 @@ function useInstances(geos: THREE.BufferGeometry[], mats: THREE.Material[], matr
   ))
 }
 
-/** Longhorn cattle, out in the western country. */
+/** Longhorn cattle, out in the western country and along the southern coast. */
 function longhornSpots() {
   const rand = mulberry32(9147)
   const out: [number, number, number][] = []
-  const want = 12
-  for (let k = 0; k < 40000 && out.length < want; k++) {
-    const u = -0.36 + rand() * 0.32, v = 0.26 + rand() * 0.46
+  const want = 24
+  for (let k = 0; k < 60000 && out.length < want; k++) {
+    // The first half grazes in the western country; the new half along the bottom coast line.
+    const south = out.length >= 12
+    const u = south ? 0.04 + rand() * 0.34 : -0.36 + rand() * 0.32
+    const v = south ? 0.775 + rand() * 0.060 : 0.26 + rand() * 0.46
     if (!isLandAt(u, v)) continue
-    if (inlandAt(u, v) < 6) continue
+    if (inlandAt(u, v) < 4) continue
     const [x, z] = toWorld(u, v)
-    if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 14)) continue
+    if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 13)) continue
     out.push([x, rand() * Math.PI * 2, z])
   }
   return out
@@ -242,16 +248,18 @@ function teepeeGeo() {
   return mergePerMaterial(parts, TEEPEE_MATS.length)
 }
 
-/** A small camp of teepees, west of the British Territory. */
+/** Teepees around the British Territory lettering, never standing on the words. */
 function teepeeSpots() {
   const rand = mulberry32(3307)
   const out: [number, number, number][] = []
-  const want = 6
-  for (let k = 0; k < 40000 && out.length < want; k++) {
-    const u = -0.72 + rand() * 0.28, v = 0.34 + rand() * 0.34
+  const want = 12
+  for (let k = 0; k < 60000 && out.length < want; k++) {
+    const u = -0.55 + rand() * 0.95, v = 0.26 + rand() * 0.48
     if (!isLandAt(u, v)) continue
     const [x, z] = toWorld(u, v)
-    if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 12)) continue
+    // Keep the lettering clear: a teepee never stands on the words.
+    if (inBritRibbon(x, z, 20)) continue
+    if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 11)) continue
     out.push([x, rand() * Math.PI * 2, z])
   }
   return out

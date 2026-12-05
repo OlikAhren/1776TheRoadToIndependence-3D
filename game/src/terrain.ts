@@ -554,6 +554,16 @@ function pixelIndex(f: MapField, u: number, v: number): number {
   return y * f.W + x
 }
 export const isLandAt = (u: number, v: number) => getMapField().land[pixelIndex(getMapField(), u, v)] === 1
+/**
+ * Land test that also works west of the sheet (u < 0), where the mask has no data and the
+ * continent continues as Mexico down to the Gulf-coast ring. Use this for anything placed in
+ * the far west, otherwise the mask's clamped edge column can report water and drop the prop.
+ */
+export const isLandAnywhere = (u: number, v: number): boolean => {
+  if (u >= 0) return isLandAt(u, v)
+  if (v >= 0.80) return pointInRing(u, v, GULF_WEST_RING)
+  return (u - pacificU(v)) * MAP_W > 0
+}
 /** World-unit distance inland from the shore (0 on water). */
 export const inlandAt = (u: number, v: number) => { const f = getMapField(); return f.inland[pixelIndex(f, u, v)] }
 /** World-unit distance from a water point to the nearest land (0 on land). */

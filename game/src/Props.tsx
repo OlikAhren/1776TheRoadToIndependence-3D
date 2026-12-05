@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { COLONIES } from './mapGeometry'
-import { toWorld, toSheet, heightAtXZ, isLandAt, inlandAt, offshoreAt, colonyIndexAt, mulberry32, WATER_Y, inExtraLake } from './terrain'
+import { toWorld, toSheet, heightAtXZ, isLandAt, isLandAnywhere, inlandAt, offshoreAt, colonyIndexAt, mulberry32, WATER_Y, inExtraLake } from './terrain'
 import { britRibbon, inBritRibbon } from './britRibbon'
 import { territoryWords, clearOfTerritory } from './territory'
 
@@ -274,9 +274,12 @@ function fortGeo() {
  *  "Spanish Territory" lettering. */
 function fortSpots() {
   const out: [number, number, number][] = []
-  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.340, 0.847]]
+  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.340, 0.828]]
   for (const [u, v] of places) {
-    if (!isLandAt(u, v)) continue
+    // West of the sheet (u < 0) the land is Mexico, which the mask does not cover: test the real
+    // Gulf-coast ring there, or the fort would be dropped as "water".
+    const onLand = u < 0 ? isLandAnywhere(u, v) : isLandAt(u, v)
+    if (!onLand) continue
     const [x, z] = toWorld(u, v)
     out.push([x, Math.atan2(x, z), z])
   }
@@ -347,9 +350,10 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   const pick = (list: [number, number, number][], u0: number, u1: number, v0: number, v1: number, want: number, near = 6) => {
     for (let k = 0; k < 40000 && list.length < want; k++) {
       const u = u0 + rand() * (u1 - u0), v = v0 + rand() * (v1 - v0)
-      if (!isLandAt(u, v)) continue
+      const onLand = u < 0 ? isLandAnywhere(u, v) : isLandAt(u, v)
+      if (!onLand) continue
       if (inExtraLake(u, v)) continue
-      if (inlandAt(u, v) < 3) continue
+      if (u >= 0 && inlandAt(u, v) < 3) continue
       const [x, z] = toWorld(u, v)
       if (list.some(([px, , pz]) => Math.hypot(px - x, pz - z) < near)) continue
       list.push([x, rand() * Math.PI * 2, z])
@@ -360,7 +364,7 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   // Five more on the southern coast, far left towards the western range.
   pick(spanish, -0.28, -0.04, 0.78, 0.84, 5, 12)
   // Ten more around the fort, between the hurricane and the western mountains.
-  pick(spanish, -0.400, -0.280, 0.818, 0.872, 15, 8)
+  pick(spanish, -0.375, -0.295, 0.815, 0.842, 15, 8)
   // Five French soldiers west of the "French Territory" lettering.
   pick(french, -0.02, 0.13, 0.76, 0.83, 5)
   // Three more around the French flag itself, out on the Gulf coast.

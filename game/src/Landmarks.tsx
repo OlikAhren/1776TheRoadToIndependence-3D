@@ -19,7 +19,7 @@ const RED = '#9a2f2a'
 const METAL = '#3a3a42'
 
 /** A field of crops: rows of stalks, each a stem with a head. */
-function CropField({ u, v, rows, cols, kind }: { u: number; v: number; rows: number; cols: number; kind: 'corn' | 'tobacco' | 'cotton' | 'indigo' }) {
+function CropField({ u, v, rows, cols, kind }: { u: number; v: number; rows: number; cols: number; kind: 'corn' | 'tobacco' | 'cotton' | 'indigo' | 'rice' }) {
   const items = useMemo(() => {
     const out: { x: number; z: number; h: number; yaw: number; r: number }[] = []
     const [cx, cz] = toWorld(u, v)
@@ -56,6 +56,14 @@ function CropField({ u, v, rows, cols, kind }: { u: number; v: number; rows: num
               <mesh position={[0, 0.9, 0]} castShadow><boxGeometry args={[0.22, 1.8, 0.22]} /><meshStandardMaterial color={DARK_GREEN} roughness={0.9} /></mesh>
               <mesh position={[0, 1.5, 0.28]} rotation={[0.5, 0, 0]}><planeGeometry args={[1.2, 0.7]} /><meshStandardMaterial color="#3f5f7a" side={THREE.DoubleSide} roughness={0.9} /></mesh>
               <mesh position={[0, 1.2, -0.28]} rotation={[-0.5, 0, 0]}><planeGeometry args={[1.2, 0.7]} /><meshStandardMaterial color="#33506b" side={THREE.DoubleSide} roughness={0.9} /></mesh>
+            </>
+          )}
+          {kind === 'rice' && (
+            <>
+              <mesh position={[0, 0.9, 0]} castShadow><boxGeometry args={[0.18, 1.8, 0.18]} /><meshStandardMaterial color={DARK_GREEN} roughness={0.9} /></mesh>
+              <mesh position={[0.18, 1.75, 0]} rotation={[0.25, 0, 0.35]} castShadow><boxGeometry args={[0.7, 0.35, 0.18]} /><meshStandardMaterial color="#c9b25e" roughness={0.9} /></mesh>
+              <mesh position={[-0.18, 1.6, 0]} rotation={[-0.25, 0, -0.35]} castShadow><boxGeometry args={[0.6, 0.3, 0.16]} /><meshStandardMaterial color="#b8a24f" roughness={0.9} /></mesh>
+              <mesh position={[0, 0.08, 0]}><boxGeometry args={[0.9, 0.08, 0.7]} /><meshStandardMaterial color="#5d7f92" roughness={0.35} metalness={0.05} /></mesh>
             </>
           )}
           {kind === 'cotton' && (
@@ -109,7 +117,8 @@ function Church({ u, v }: { u: number; v: number }) {
   const WHITE = "#f2ede0"
   const ROOF_C = "#6d4a33"
   return (
-    <group position={[x, y, z]} rotation={[0, 0.35, 0]}>
+    // Turned a quarter turn so the front door faces south, towards the player.
+    <group position={[x, y, z]} rotation={[0, Math.PI / 2, 0]}>
       {/* nave */}
       <mesh position={[0, 1.7, 0]} castShadow receiveShadow>
         <boxGeometry args={[7.5, 3.4, 4.4]} />
@@ -139,13 +148,13 @@ function Church({ u, v }: { u: number; v: number }) {
         <coneGeometry args={[1.75, 4.2, 4]} />
         <meshStandardMaterial color={ROOF_C} roughness={0.9} />
       </mesh>
-      {/* weathervane */}
-      <mesh position={[-3.6, 12.9, 0]} castShadow>
-        <cylinderGeometry args={[0.07, 0.07, 1.2, 5]} />
+      {/* weathervane: a larger gold cross on top of the steeple */}
+      <mesh position={[-3.6, 13.1, 0]} castShadow>
+        <cylinderGeometry args={[0.09, 0.09, 1.8, 5]} />
         <meshStandardMaterial color="#c9a23a" metalness={0.5} roughness={0.45} />
       </mesh>
-      <mesh position={[-3.6, 13.5, 0]} rotation={[0, 0, Math.PI / 4]} castShadow>
-        <boxGeometry args={[0.7, 0.7, 0.08]} />
+      <mesh position={[-3.6, 13.9, 0]} rotation={[0, 0, Math.PI / 4]} castShadow>
+        <boxGeometry args={[1.25, 1.25, 0.12]} />
         <meshStandardMaterial color="#c9a23a" metalness={0.5} roughness={0.45} />
       </mesh>
       {/* front door and windows */}
@@ -200,7 +209,7 @@ function CattlePen({ u, v }: { u: number; v: number }) {
           ))}
         </group>
       ))}
-      {[[-0.5, 2.4], [2.6, 1.6]].map(([px, pz], i) => (
+      {[[-0.5, 2.4], [2.6, 1.6], [-2.8, -1.2], [1.4, -2.2], [3.4, -0.6], [-1.6, 0.4]].map(([px, pz], i) => (
         <group key={'s' + i} position={[px, 0, pz]} rotation={[0, i * 2.1 + 0.6, 0]}>
           <mesh position={[0, 0.85, 0]} castShadow><boxGeometry args={[1.7, 1.1, 0.9]} /><meshStandardMaterial color="#efe7d6" roughness={0.95} /></mesh>
           <mesh position={[0.95, 1.05, 0]} castShadow><boxGeometry args={[0.6, 0.6, 0.55]} /><meshStandardMaterial color="#3a3a42" roughness={0.95} /></mesh>
@@ -388,14 +397,21 @@ export default function Landmarks() {
       <BoatDock u={0.800} v={0.385} />
       <RumShip u={0.848} v={0.383} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
-      <SpanishFlag u={-0.322} v={0.861} />
+      <SpanishFlag u={-0.340} v={0.800} />
       {/* A little church at the bottom-left of Pennsylvania. */}
-      <Church u={0.462} v={0.450} />
+      <Church u={0.412} v={0.489} />
       {/* A cattle pen west of North Carolina. */}
       <CattlePen u={0.385} v={0.638} />
       {/* Indigo in place of the old South Carolina house, a little to the left. */}
       <CropField u={0.345} v={0.685} rows={3} cols={6} kind="indigo" />
-      <CropField u={0.365} v={0.775} rows={3} cols={5} kind="cotton" />
+      {/* Georgia: indigo above and to the left of the cotton. */}
+      <CropField u={0.362} v={0.775} rows={3} cols={5} kind="indigo" />
+      {/* Georgia: cotton, moved down and to the right. */}
+      <CropField u={0.395} v={0.792} rows={3} cols={5} kind="cotton" />
+      {/* Rice in the flooded bottom of South Carolina. */}
+      <CropField u={0.445} v={0.745} rows={3} cols={5} kind="rice" />
+      {/* A small tobacco plantation in the bottom-right of North Carolina. */}
+      <CropField u={0.605} v={0.650} rows={2} cols={4} kind="tobacco" />
     </group>
   )
 }

@@ -57,7 +57,7 @@ const TARGET0 = new THREE.Vector3(PA_X, 0, PA_Z)
 const PAN_X = 150 // horizontal pan limit either side of the colonies' centre, world units (wide enough to reach the western continent)
 // The visible band may reach this far past the colonies: some western land and the north-east
 // shore up north, and Florida and the Gulf in the south, but not acres of blank water or terrain.
-const EDGE_N = 140, EDGE_S = 130 // more room above New Hampshire (scroll further north); the bottom stops just past Florida
+const EDGE_N = 140, EDGE_S = 215 // more room above New Hampshire (scroll further north) and further south, so Florida's tip and Cuba are in reach
 
 /** Keeps the pan inside the colonies; re-clamps after every control change and resize. */
 function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl | null> }) {

@@ -132,7 +132,7 @@ function shipGeo(navy: boolean) {
 
 // Natives and buffalo mill about the "British Territory" strip (britRibbon.ts, the same strip the label, forest and
 // peaks use, so the forest clearance matches) and a few are scattered across the far west. None stand inside a colony.
-const N_STRIP = 16, B_STRIP = 12, N_FAR = 7, B_FAR = 6
+const N_STRIP = 16, B_STRIP = 16, N_FAR = 7, B_FAR = 6
 const N_MIDDLE = 20 // people scattered through the middle of the map, with the buffalo and cattle
 const B_MIDDLE = 12 // buffalo scattered evenly through the middle of the map, further west
 function frontierSpots() {
@@ -274,7 +274,7 @@ function fortGeo() {
  *  "Spanish Territory" lettering. */
 function fortSpots() {
   const out: [number, number, number][] = []
-  const places: [number, number][] = [[0.075, 0.805], [0.445, 0.865]]
+  const places: [number, number][] = [[0.018, 0.807], [0.445, 0.865]]
   for (const [u, v] of places) {
     if (!isLandAt(u, v)) continue
     const [x, z] = toWorld(u, v)
@@ -356,43 +356,32 @@ function teepeeSpots() {
     out.push([x, rand() * Math.PI * 2, z])
   }
   const R = britRibbon()
-  // Two just above and below the British Territory flag (which stands west of the lettering),
-  // clear of the words.
-  const fx = R.cx + R.nx * (R.half + 5), fz = R.cz + R.nz * (R.half + 5)
-  for (const s of [-1, 1]) {
-    const x = fx + R.dx * s * 14, z = fz + R.dz * s * 14
+  // Stand a teepee at a point relative to the lettering: `along` runs with the words (north positive),
+  // `across` is west of them (positive = west). The lettering test needs a small pad: a wide one threw
+  // these placements away before they were ever drawn.
+  const stand = (along: number, across: number) => {
+    const x = R.cx + R.dx * along + R.nx * across
+    const z = R.cz + R.dz * along + R.nz * across
     const [u, v] = toSheet(x, z)
-    if (!isLandAt(u, v)) continue
-    if (inBritRibbon(x, z, 16)) continue
+    if (!isLandAt(u, v)) return
+    if (inExtraLake(u, v)) return
+    if (inBritRibbon(x, z, 2)) return
     out.push([x, rand() * Math.PI * 2, z])
   }
-  // Two more immediately west of the words themselves.
-  for (const s of [-1, 1]) {
-    const x = R.cx + R.nx * (R.half + 3) + R.dx * s * 9
-    const z = R.cz + R.nz * (R.half + 3) + R.dz * s * 9
-    const [u, v] = toSheet(x, z)
-    if (!isLandAt(u, v)) continue
-    if (inExtraLake(u, v)) continue
-    if (inBritRibbon(x, z, 8)) continue
-    out.push([x, rand() * Math.PI * 2, z])
-  }
-  // Two to the right of the words (east of the lettering, short of the mountains), and one
-  // below the British flag.
-  for (const s of [-1, 1]) {
-    const x = R.cx - R.nx * (R.half + 7) + R.dx * s * 11
-    const z = R.cz - R.nz * (R.half + 7) + R.dz * s * 11
-    const [u, v] = toSheet(x, z)
+  // Two above and below the British flag (which stands west of the lettering).
+  stand(-16, R.half + 6); stand(16, R.half + 6)
+  // Two immediately west of the words themselves.
+  stand(-10, R.half + 10); stand(10, R.half + 10)
+  // Two in the open country to the right of the lettering and short of the western range.
+  for (const [u, v] of [[0.030, 0.470], [0.085, 0.525]] as [number, number][]) {
     if (!isLandAt(u, v)) continue
     if (inExtraLake(u, v)) continue
-    if (inBritRibbon(x, z, 8)) continue
+    const [x, z] = toWorld(u, v)
+    if (inBritRibbon(x, z, 2)) continue
     out.push([x, rand() * Math.PI * 2, z])
   }
-  {
-    const x = R.cx + R.nx * (R.half + 2) - R.dx * 13
-    const z = R.cz + R.nz * (R.half + 2) - R.dz * 13
-    const [u, v] = toSheet(x, z)
-    if (isLandAt(u, v) && !inExtraLake(u, v) && !inBritRibbon(x, z, 8)) out.push([x, rand() * Math.PI * 2, z])
-  }
+  // One below the British flag.
+  stand(-19, R.half + 10)
   return out
 }
 
@@ -470,7 +459,7 @@ export default function Props() {
       {data.bufGeo.map((g, m) => <instancedMesh key={'bf' + m} ref={(r) => { bufRefs.current[m] = r }} args={[g, BUF_MATS[m], data.bufAnchors.length]} castShadow frustumCulled={false} />)}
       {data.gatGeo.map((g, m) => <instancedMesh key={'ga' + m} ref={(r) => { gatRefs.current[m] = r }} args={[g, GATOR_MATS[m], data.gatAnchors.length]} castShadow frustumCulled={false} />)}
       {useInstances(data.fortGeo, FORT_MATS, data.fortAnchors.map(([x, yaw, z]) => {
-        const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.2, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(1.1); d.updateMatrix(); return d.matrix.clone()
+        const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.2, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(0.44); d.updateMatrix(); return d.matrix.clone()
       }))}
       {useInstances(data.longhornGeo, LONGHORN_MATS, data.longhornAnchors.map(([x, yaw, z]) => {
         const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.1, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(1.4); d.updateMatrix(); return d.matrix.clone()

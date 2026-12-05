@@ -101,6 +101,81 @@ function Smoke({ x, y, z }: { x: number; y: number; z: number }) {
 }
 
 
+
+/** A small white clapboard church with a steeple, at the south-west corner of Pennsylvania. */
+function Church({ u, v }: { u: number; v: number }) {
+  const [x, z] = toWorld(u, v)
+  const y = heightAtXZ(x, z)
+  const WHITE = "#f2ede0"
+  const ROOF_C = "#6d4a33"
+  return (
+    <group position={[x, y, z]} rotation={[0, 0.35, 0]}>
+      {/* nave */}
+      <mesh position={[0, 1.7, 0]} castShadow receiveShadow>
+        <boxGeometry args={[7.5, 3.4, 4.4]} />
+        <meshStandardMaterial color={WHITE} roughness={0.92} />
+      </mesh>
+      {/* gable roof */}
+      <mesh position={[0, 3.4, 0]} rotation={[0, Math.PI / 2, 0]} castShadow>
+        <coneGeometry args={[3.1, 2.4, 4]} />
+        <meshStandardMaterial color={ROOF_C} roughness={0.9} />
+      </mesh>
+      {/* steeple tower at the front */}
+      <mesh position={[-3.6, 4.6, 0]} castShadow>
+        <boxGeometry args={[2.2, 9.2, 2.2]} />
+        <meshStandardMaterial color={WHITE} roughness={0.92} />
+      </mesh>
+      {/* belfry openings, dark */}
+      <mesh position={[-3.6, 7.4, 1.15]} castShadow>
+        <boxGeometry args={[1.1, 1.4, 0.2]} />
+        <meshStandardMaterial color="#2f2a24" roughness={0.95} />
+      </mesh>
+      <mesh position={[-3.6, 7.4, -1.15]} castShadow>
+        <boxGeometry args={[1.1, 1.4, 0.2]} />
+        <meshStandardMaterial color="#2f2a24" roughness={0.95} />
+      </mesh>
+      {/* steeple spire */}
+      <mesh position={[-3.6, 10.6, 0]} castShadow>
+        <coneGeometry args={[1.75, 4.2, 4]} />
+        <meshStandardMaterial color={ROOF_C} roughness={0.9} />
+      </mesh>
+      {/* weathervane */}
+      <mesh position={[-3.6, 12.9, 0]} castShadow>
+        <cylinderGeometry args={[0.07, 0.07, 1.2, 5]} />
+        <meshStandardMaterial color="#c9a23a" metalness={0.5} roughness={0.45} />
+      </mesh>
+      <mesh position={[-3.6, 13.5, 0]} rotation={[0, 0, Math.PI / 4]} castShadow>
+        <boxGeometry args={[0.7, 0.7, 0.08]} />
+        <meshStandardMaterial color="#c9a23a" metalness={0.5} roughness={0.45} />
+      </mesh>
+      {/* front door and windows */}
+      <mesh position={[-4.72, 1.1, 0]} castShadow>
+        <boxGeometry args={[0.2, 2.2, 1.3]} />
+        <meshStandardMaterial color="#5a3a28" roughness={0.9} />
+      </mesh>
+      {[-1.6, 1.6].map((pz) => (
+        <group key={pz}>
+          <mesh position={[0, 2.1, pz]} castShadow>
+            <boxGeometry args={[1.1, 1.5, 0.2]} />
+            <meshStandardMaterial color="#3d4a5c" roughness={0.6} metalness={0.1} />
+          </mesh>
+          <mesh position={[0, 2.1, pz]} castShadow>
+            <boxGeometry args={[1.4, 0.16, 0.24]} />
+            <meshStandardMaterial color={WHITE} roughness={0.92} />
+          </mesh>
+        </group>
+      ))}
+      {/* a small churchyard fence along the front */}
+      {[-2.4, -0.8, 0.8, 2.4].map((px) => (
+        <mesh key={px} position={[-3.9, 0.6, px]} castShadow>
+          <boxGeometry args={[0.16, 1.2, 0.16]} />
+          <meshStandardMaterial color="#7a6a55" roughness={0.95} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 /** A small cattle pen: a low fence with a couple of beasts inside. */
 function CattlePen({ u, v }: { u: number; v: number }) {
   const [x, z] = toWorld(u, v)
@@ -313,7 +388,9 @@ export default function Landmarks() {
       <BoatDock u={0.800} v={0.385} />
       <RumShip u={0.848} v={0.383} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
-      <SpanishFlag u={-0.505} v={0.872} />
+      <SpanishFlag u={-0.322} v={0.861} />
+      {/* A little church at the bottom-left of Pennsylvania. */}
+      <Church u={0.400} v={0.497} />
       {/* A cattle pen west of North Carolina. */}
       <CattlePen u={0.385} v={0.638} />
       {/* Indigo in place of the old South Carolina house, a little to the left. */}

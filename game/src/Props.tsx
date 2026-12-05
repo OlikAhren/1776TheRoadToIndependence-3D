@@ -285,6 +285,8 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   pick(spanish, -0.28, -0.04, 0.78, 0.84, 5, 12)
   // Five French soldiers west of the "French Territory" lettering.
   pick(french, -0.02, 0.13, 0.76, 0.83, 5)
+  // Three more around the French flag itself, out on the Gulf coast.
+  pick(french, 0.205, 0.285, 0.775, 0.830, 8, 8)
   return { spanish, french }
 }
 

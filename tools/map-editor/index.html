@@ -598,11 +598,24 @@ function previewCoast() {
     const cvv = cutMask(coastDraft, $('c-side').value === 'below', $('c-blend').checked);
     if (cvv) coastPreview = cvv;
   } else coastPreview = null;
+  const n = coastChangeCount();
+  $('cstate').innerHTML = n === null
+    ? 'Draw the new coastline on the map: click to place points, Enter or "Close" to finish, then "Save coastline".'
+    : 'This drawing changes <b>' + n.toLocaleString() + '</b> pixels of the map' + (n < 400 ? ' <b>(a small change - move the points further to see it)</b>' : '') + '.';
   draw();
 }
 let coastPreview = null;
 
-// The mask drawn as a translucent blue sea over the map.
+// How many pixels the current draft would change, so it is obvious a small edit is a small edit.
+function coastChangeCount() {
+  const cur = maskCanvasReady();
+  if (!cur || !coastDraft || coastDraft.length < 2) return null;
+  const before = maskImg.getContext('2d').getImageData(0, 0, cur.width, cur.height).data;
+  const after = cur.getContext('2d').getImageData(0, 0, cur.width, cur.height).data;
+  let n = 0;
+  for (let i = 0; i < before.length; i += 4) if (Math.abs(before[i] - after[i]) > 10) n++;
+  return n;
+}
 function maskOverlay(canvas) {
   if (!canvas) return null;
   const out = document.createElement('canvas');

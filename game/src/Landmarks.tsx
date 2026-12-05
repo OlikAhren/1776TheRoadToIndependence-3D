@@ -131,6 +131,14 @@ function CattlePen({ u, v }: { u: number; v: number }) {
           <mesh position={[0.95, 1.05, 0]} castShadow><boxGeometry args={[0.6, 0.6, 0.55]} /><meshStandardMaterial color="#3a3a42" roughness={0.95} /></mesh>
         </group>
       ))}
+      {[[-1.2, -2.2], [3.2, -2.4]].map(([px, pz], i) => (
+        <group key={'ch' + i} position={[px, 0, pz]} rotation={[0, i * 2.4, 0]}>
+          <mesh position={[0, 0.65, 0]} castShadow><boxGeometry args={[1.1, 0.9, 0.8]} /><meshStandardMaterial color="#f3efe4" roughness={0.95} /></mesh>
+          <mesh position={[0.55, 1.0, 0]} castShadow><sphereGeometry args={[0.3, 7, 6]} /><meshStandardMaterial color="#f3efe4" roughness={0.95} /></mesh>
+          <mesh position={[0.55, 1.32, 0]} castShadow><boxGeometry args={[0.12, 0.28, 0.12]} /><meshStandardMaterial color="#b4392f" roughness={0.9} /></mesh>
+          <mesh position={[0.8, 1.0, 0]} castShadow><boxGeometry args={[0.3, 0.12, 0.12]} /><meshStandardMaterial color="#d8a13a" roughness={0.9} /></mesh>
+        </group>
+      ))}
     </group>
   )
 }
@@ -254,7 +262,7 @@ export default function Landmarks() {
       {/* A small dock on Maryland's Atlantic shore, just below Delaware. */}
       <BoatDock u={0.628} v={0.520} />
       {/* A cattle pen west of North Carolina. */}
-      <CattlePen u={0.405} v={0.652} />
+      <CattlePen u={0.385} v={0.638} />
       {/* Indigo in place of the old South Carolina house, a little to the left. */}
       <CropField u={0.345} v={0.685} rows={3} cols={6} kind="indigo" />
       <CropField u={0.365} v={0.775} rows={3} cols={5} kind="cotton" />

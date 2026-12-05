@@ -104,8 +104,10 @@ function state() {
   const traced = readJson(P.colonies, { crop: [0, 0, 850, 1990], colonies: [] })
   const overrides = readJson(P.overrides, {})
   const palette = readJson(P.palette, null)
-  // The western closing edge of the Gulf coast ring: the editor loads it as editable points.
-  let westCoast = []
+  // The western closing edge of the Gulf coast ring, and the Gulf coast curve itself (the Mexican
+  // shore, which lies west of the scanned sheet). Both are handed to the editor as editable
+  // points, in the sheet's own pixel space.
+  let westCoast = [], gulfCoast = []
   try {
     const geo = fs.readFileSync(P.geometry, 'utf8')
     const m = geo.match(/export const GULF_WEST_RING[^=]*=\s*\[([\s\S]*?)\]\s*\n/)
@@ -119,6 +121,13 @@ function state() {
           .filter((p) => p.length === 2 && !Number.isNaN(p[0]))
           .filter((p) => !(p[0] === 0 && p[1] === 0))
       }
+      const nums = (body.match(/\[[-\d.]+,[-\d.]+\]/g) || []).map((s) => s.slice(1, -1).split(',').map(Number))
+      // The Mexican shore: from the sheet's western edge down to the ring's western end.
+      const start = nums.findIndex((p) => Math.abs(p[0]) < 1e-9 && Math.abs(p[1] - 0.84573) < 1e-4)
+      const end = nums.findIndex((p) => Math.abs(p[0] + 1.34353) < 1e-4 && Math.abs(p[1] - 1.01432) < 1e-4)
+      if (start >= 0 && end > start) {
+        gulfCoast = nums.slice(start, end + 1).map(([u, v]) => [u * 850, v * 1990])
+      }
     }
   } catch (e) { /* the editor can still run without it */ }
   return {
@@ -131,6 +140,7 @@ function state() {
     palette,
     overrides,
     westCoast,
+    gulfCoast,
     mapExists: fs.existsSync(P.map),
   }
 }
@@ -163,6 +173,40 @@ const server = http.createServer(async (req, res) => {
     // The owner drew a new coastline; the browser did the pixel work and sends the finished mask.
     if (req.method === 'POST' && url.pathname === '/api/coastline') {
       const body = await readBody(req)
+      // Points west of the sheet (x < 0) describe the Mexican Gulf shore, which lives in the
+      // coastline ring rather than in the mask.
+      const westPts = (body.points || []).filter((p) => Number(p[0]) < 0).map((p) => [Math.round(p[0] / 850 * 1000) / 1000, Math.round(p[1] / 1990 * 1000) / 1000])
+      if (westPts.length >= 2) {
+        let src = fs.readFileSync(P.geometry, 'utf8')
+        const m = src.match(/export const GULF_WEST_RING[^=]*=\s*\[([\s\S]*?)\]\s*\n/)
+        if (m) {
+          const nums = (m[1].match(/\[[-\d.]+,[-\d.]+\]/g) || []).map((s) => s.slice(1, -1).split(',').map(Number))
+          const start = nums.findIndex((p) => Math.abs(p[0]) < 1e-9 && Math.abs(p[1] - 0.84573) < 1e-4)
+          const end = nums.findIndex((p) => Math.abs(p[0] + 1.34353) < 1e-4 && Math.abs(p[1] - 1.01432) < 1e-4)
+          if (start >= 0 && end > start) {
+            const next = '[' + nums.slice(0, start + 1)
+              .concat(westPts)
+              .concat(nums.slice(end))
+              .map((p) => '[' + p[0] + ',' + p[1] + ']').join(',') + ']'
+            src = src.replace(m[0], 'export const GULF_WEST_RING: [number, number][] = ' + next)
+            fs.writeFileSync(P.geometry, src)
+            const gw = path.join(ROOT, 'tools', 'reference', 'gulf-west.json')
+            try {
+              const g = readJson(gw, null)
+              if (g && Array.isArray(g.ring)) {
+                const nums2 = g.ring
+                const s2 = nums2.findIndex((p) => Math.abs(p[0]) < 1e-9 && Math.abs(p[1] - 0.84573) < 1e-4)
+                const e2 = nums2.findIndex((p) => Math.abs(p[0] + 1.34353) < 1e-4 && Math.abs(p[1] - 1.01432) < 1e-4)
+                if (s2 >= 0 && e2 > s2) {
+                  g.ring = nums2.slice(0, s2 + 1).concat(westPts).concat(nums2.slice(e2))
+                  writeJson(gw, g)
+                }
+              }
+            } catch (e) { /* mapGeometry.ts is still updated */ }
+            await run('python3', [path.join(ROOT, 'tools', 'west-preview.py')])
+          }
+        }
+      }
       const data = String(body.png || '')
       const m = data.match(/^data:image\/png;base64,(.+)$/)
       if (!m) return json(res, 400, { error: 'expected a PNG data url' })
@@ -177,7 +221,7 @@ const server = http.createServer(async (req, res) => {
       const built = path.join(P.game, 'dist', 'landmask.png')
       if (fs.existsSync(path.dirname(built))) fs.writeFileSync(built, bytes)
       console.log('[coastline] mask updated (' + bytes.length + ' bytes) at ' + new Date().toISOString())
-      return json(res, 200, { ok: true, bytes: bytes.length })
+      return json(res, 200, { ok: true, bytes: bytes.length, west: westPts.length })
     }
 
     // The western (off-sheet) coastline: a polyline that becomes the ring's closing edge.

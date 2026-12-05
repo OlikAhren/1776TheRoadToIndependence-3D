@@ -545,10 +545,11 @@ function edgeOfColumn(d, W, H, x) {
 
 $('coast-draw').onclick = () => {
   coastMode = 'coast';
-  // Start from the coastline that is already on the map: drag the points you want to move,
-  // click to add more, then save.
-  coastDraft = maskEdgePoints();
-  status('The current coastline is loaded: drag points to move them, click to add more, then "Save coastline".');
+  // Start from the coastline that is already on the map: the sheet's own shore (from the mask)
+  // and the Mexican Gulf shore west of the sheet (from the coastline ring).
+  coastDraft = maskEdgePoints().concat((st && st.gulfCoast) || []);
+  coastDraft.sort((a, b) => a[0] - b[0]);
+  status('The current coastline is loaded (sheet and Mexico): drag points to move them, click to add more, then "Save coastline".');
   previewCoast();
 };
 $('coast-close').onclick = () => {
@@ -580,10 +581,11 @@ $('coast-save').onclick = async () => {
   if (!coastDraft || coastDraft.length < 2) { status('Draw the coastline first.'); return; }
   const cvv = cutMask(coastDraft, $('c-side').value === 'below', $('c-blend').checked);
   if (!cvv) { status('The mask is still loading - try again in a moment.'); return; }
-  const r = await api('/api/coastline', { png: cvv.toDataURL('image/png') });
+  const r = await api('/api/coastline', { png: cvv.toDataURL('image/png'), points: coastDraft });
   if (r.error) { status('Error: ' + r.error); return; }
-  status('Coastline saved (mask ' + r.bytes + ' bytes). Rebuild or press Publish to send it out.');
+  status('Coastline saved (mask ' + r.bytes + ' bytes' + (r.west ? ', ' + r.west + ' points west of the sheet' : '') + '). Rebuild or press Publish to send it out.');
   maskImg.src = '/mask.png?v=' + Date.now();
+  westImg.src = '/west.png?v=' + Date.now();
 };
 $('west-save').onclick = async () => {
   if (!westDraft || westDraft.length < 2) { status('Draw the west coast first.'); return; }

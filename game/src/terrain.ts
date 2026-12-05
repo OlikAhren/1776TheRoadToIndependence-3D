@@ -349,9 +349,11 @@ function buildField(img: HTMLImageElement): MapField {
   const land = new Uint8Array(W * H)
   for (let i = 0; i < land.length; i++) land[i] = px[i * 4] > 127 ? 1 : 0
 
-  // 2. Keep only the largest connected land mass. The source mask carries a separate
-  //    strip of white along its east edge (beyond the Atlantic) that is not part of
-  //    the continent, and it would otherwise turn the Atlantic into a lake.
+  // 2. Keep the big land masses. The source mask carries a separate strip of white along
+  //    its east edge (beyond the Atlantic) that is not part of the continent, and stray
+  //    specks of noise; both must go, or the Atlantic turns into a lake. But the islands
+  //    in the Caribbean (Cuba and the Bahamas) are large, deliberate shapes and must stay:
+  //    dropping them hid Cuba from the map entirely.
   const label = new Int32Array(W * H)
   const stack = new Int32Array(W * H)
   const sizes: number[] = [0]
@@ -373,7 +375,15 @@ function buildField(img: HTMLImageElement): MapField {
   }
   let largest = 1
   for (let k = 1; k < sizes.length; k++) if (sizes[k] > sizes[largest]) largest = k
-  for (let i = 0; i < land.length; i++) if (land[i] && label[i] !== largest) land[i] = 0
+  // Keep the continent and any island big enough to be a real place (Cuba, the Bahamas).
+  // Everything smaller is noise and is discarded.
+  const KEEP_MIN = 250 // pixels; below this a blob is speckle, not an island
+  for (let i = 0; i < land.length; i++) {
+    if (!land[i]) continue
+    const id = label[i]
+    if (id === largest || sizes[id] >= KEEP_MIN) continue
+    land[i] = 0
+  }
 
   // 3. Colony membership, blurred: 1 deep inside a colony, ~0.5 on its border, 0 outside.
   const cc = mk()

@@ -119,7 +119,8 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
       if (colony) {
         const ci = colonyIndexAt(u, v)
         const name = COLONIES[ci]?.name
-        if (THINNED_COLONIES.has(name) && rand() < 0.5) continue
+        const cut = name === 'North Carolina' || name === 'Pennsylvania' || name === 'Virginia' ? 0.72 : 0.5
+        if (THINNED_COLONIES.has(name) && rand() < cut) continue
       }
       const nearRidge = distanceToPolyline(u, v, RIDGE) < RIDGE_BAND
       let zone: 'ridge' | 'west' | 'far' | 'south' | 'colony'

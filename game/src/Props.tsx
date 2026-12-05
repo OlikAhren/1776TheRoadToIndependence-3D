@@ -307,21 +307,33 @@ function teepeeSpots() {
   for (let k = 0; k < 60000 && out.length < want; k++) {
     const u = -0.55 + rand() * 0.95, v = 0.26 + rand() * 0.48
     if (!isLandAt(u, v)) continue
+    // No teepee in the western lakes.
+    if (inExtraLake(u, v)) continue
     const [x, z] = toWorld(u, v)
     // Keep the lettering clear: a teepee never stands on the words.
     if (inBritRibbon(x, z, 20)) continue
     if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 11)) continue
     out.push([x, rand() * Math.PI * 2, z])
   }
-  // Two more, just above and below the British Territory flag (which stands west of the lettering),
-  // clear of the words.
   const R = britRibbon()
+  // Two just above and below the British Territory flag (which stands west of the lettering),
+  // clear of the words.
   const fx = R.cx + R.nx * (R.half + 5), fz = R.cz + R.nz * (R.half + 5)
   for (const s of [-1, 1]) {
     const x = fx + R.dx * s * 14, z = fz + R.dz * s * 14
     const [u, v] = toSheet(x, z)
     if (!isLandAt(u, v)) continue
     if (inBritRibbon(x, z, 16)) continue
+    out.push([x, rand() * Math.PI * 2, z])
+  }
+  // Two more immediately west of the words themselves.
+  for (const s of [-1, 1]) {
+    const x = R.cx + R.nx * (R.half + 3) + R.dx * s * 9
+    const z = R.cz + R.nz * (R.half + 3) + R.dz * s * 9
+    const [u, v] = toSheet(x, z)
+    if (!isLandAt(u, v)) continue
+    if (inExtraLake(u, v)) continue
+    if (inBritRibbon(x, z, 8)) continue
     out.push([x, rand() * Math.PI * 2, z])
   }
   return out

@@ -5,8 +5,8 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { toWorld, WATER_Y } from './terrain'
 
-const CENTRE_U = 0.255, CENTRE_V = 0.925
-const R0 = 6, R1 = 30        // arm radius in world units
+const CENTRE_U = 0.205, CENTRE_V = 0.872
+const R0 = 6, R1 = 34        // arm radius in world units
 const ARMS = 2
 const TURNS = 1.35            // how far each arm winds around the eye
 const THICK = 2.6

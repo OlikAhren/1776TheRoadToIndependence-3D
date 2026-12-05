@@ -86,15 +86,7 @@ function gatorSpots() {
   return out
 }
 
-// ---------- Texas: twisters and longhorn cattle ----------
-// A twister: a leaning funnel of dust, narrowing towards the ground.
-const TWISTER_MATS = [std('#b9a98c'), std('#9a8a6d')]
-function twisterGeo() {
-  const parts: Part[] = []; const add = mk(parts)
-  add(new THREE.ConeGeometry(1.5, 7.5, 7), 0, [0, 3.75, 0])
-  add(new THREE.ConeGeometry(0.7, 3.0, 6), 1, [0.5, 1.6, 0.2])
-  return mergePerMaterial(parts, TWISTER_MATS.length)
-}
+// ---------- The western country: longhorn cattle and a teepee camp ----------
 // A longhorn: a lean body, a low head and wide, curved horns.
 const LONGHORN_MATS = [std('#7a4a32'), std('#d9c9a8'), std('#3a2a22')]
 function longhornGeo() {
@@ -225,30 +217,41 @@ function useInstances(geos: THREE.BufferGeometry[], mats: THREE.Material[], matr
   ))
 }
 
-/** Twisters on the Texas plains. */
-function twisterSpots() {
-  const rand = mulberry32(5511)
+/** Longhorn cattle, out in the western country. */
+function longhornSpots() {
+  const rand = mulberry32(9147)
   const out: [number, number, number][] = []
-  const want = 3
-  for (let k = 0; k < 20000 && out.length < want; k++) {
-    const u = -0.02 + rand() * 0.16, v = 0.775 + rand() * 0.055
+  const want = 12
+  for (let k = 0; k < 40000 && out.length < want; k++) {
+    const u = -0.36 + rand() * 0.32, v = 0.26 + rand() * 0.46
     if (!isLandAt(u, v)) continue
+    if (inlandAt(u, v) < 6) continue
     const [x, z] = toWorld(u, v)
+    if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 14)) continue
     out.push([x, rand() * Math.PI * 2, z])
   }
   return out
 }
 
-/** Longhorn cattle on the Texas plains. */
-function longhornSpots() {
-  const rand = mulberry32(9147)
+// A teepee: a tall cone of hide with a smoke flap at the top.
+const TEEPEE_MATS = [std('#a8763f'), std('#6b4a2c')]
+function teepeeGeo() {
+  const parts: Part[] = []; const add = mk(parts)
+  add(new THREE.ConeGeometry(2.2, 7.0, 8), 0, [0, 3.5, 0])
+  add(new THREE.BoxGeometry(0.5, 1.6, 0.12), 1, [0, 5.8, 1.9])
+  return mergePerMaterial(parts, TEEPEE_MATS.length)
+}
+
+/** A small camp of teepees, west of the British Territory. */
+function teepeeSpots() {
+  const rand = mulberry32(3307)
   const out: [number, number, number][] = []
-  const want = 4
-  for (let k = 0; k < 20000 && out.length < want; k++) {
-    const u = 0.01 + rand() * 0.15, v = 0.780 + rand() * 0.050
+  const want = 6
+  for (let k = 0; k < 40000 && out.length < want; k++) {
+    const u = -0.72 + rand() * 0.28, v = 0.34 + rand() * 0.34
     if (!isLandAt(u, v)) continue
     const [x, z] = toWorld(u, v)
-    if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 16)) continue
+    if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 12)) continue
     out.push([x, rand() * Math.PI * 2, z])
   }
   return out
@@ -261,8 +264,8 @@ export default function Props() {
       natGeo: nativeGeo(), bufGeo: buffaloGeo(), navyGeo: shipGeo(true), merGeo: shipGeo(false),
       natAnchors: natives, bufAnchors: buffalo, ships: shipSpots(),
       gatGeo: gatorGeo(), gatAnchors: gatorSpots(),
-      twisterGeo: twisterGeo(), twisterAnchors: twisterSpots(),
       longhornGeo: longhornGeo(), longhornAnchors: longhornSpots(),
+      teepeeGeo: teepeeGeo(), teepeeAnchors: teepeeSpots(),
     }
   }, [])
   const navy = data.ships.filter((s) => s.navy), mer = data.ships.filter((s) => !s.navy)
@@ -320,11 +323,11 @@ export default function Props() {
       {data.natGeo.map((g, m) => <instancedMesh key={'na' + m} ref={(r) => { natRefs.current[m] = r }} args={[g, NAT_MATS[m], data.natAnchors.length]} castShadow frustumCulled={false} />)}
       {data.bufGeo.map((g, m) => <instancedMesh key={'bf' + m} ref={(r) => { bufRefs.current[m] = r }} args={[g, BUF_MATS[m], data.bufAnchors.length]} castShadow frustumCulled={false} />)}
       {data.gatGeo.map((g, m) => <instancedMesh key={'ga' + m} ref={(r) => { gatRefs.current[m] = r }} args={[g, GATOR_MATS[m], data.gatAnchors.length]} castShadow frustumCulled={false} />)}
-      {useInstances(data.twisterGeo, TWISTER_MATS, data.twisterAnchors.map(([x, yaw, z]) => {
-        const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.1, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(1.5); d.updateMatrix(); return d.matrix.clone()
-      }))}
       {useInstances(data.longhornGeo, LONGHORN_MATS, data.longhornAnchors.map(([x, yaw, z]) => {
         const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.1, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(1.4); d.updateMatrix(); return d.matrix.clone()
+      }))}
+      {useInstances(data.teepeeGeo, TEEPEE_MATS, data.teepeeAnchors.map(([x, yaw, z]) => {
+        const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.1, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(1.2); d.updateMatrix(); return d.matrix.clone()
       }))}
       {data.navyGeo.map((g, m) => <instancedMesh key={'n' + m} ref={(r) => { navyRefs.current[m] = r }} args={[g, SHIP_MATS[m], navy.length]} castShadow frustumCulled={false} />)}
       {data.merGeo.map((g, m) => <instancedMesh key={'m' + m} ref={(r) => { merRefs.current[m] = r }} args={[g, SHIP_MATS[m], mer.length]} castShadow frustumCulled={false} />)}

@@ -30,8 +30,21 @@ export function landNear(u: number, v: number, du: number, dv: number, inl = 8):
   return [u, v]
 }
 
-/** World positions of the three flag poles (British, French, Spanish). */
-export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanish: FlagAnchor } {
+let SETTLEMENTS_FLAG: FlagAnchor | null = null
+/** The Spanish flag that stands with the "French and Spanish Settlements" lettering.
+ *  Cached: the land search is not cheap and this is asked for once per prop candidate. */
+function settlementsFlag(): FlagAnchor {
+  if (!SETTLEMENTS_FLAG) {
+    const [u, v] = landNear(0.090, 0.790, 0, -1, 8)
+    const [x, z] = toWorld(u, v)
+    SETTLEMENTS_FLAG = { x, z }
+  }
+  return SETTLEMENTS_FLAG
+}
+
+/** World positions of the flag poles (British, French, Spanish in Florida, and the Spanish
+ *  flag that stands beside the "French and Spanish Settlements" lettering). */
+export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanish: FlagAnchor; spanishSettlements: FlagAnchor } {
   const R = britRibbon()
   // British: just to the left (west) of the "British Territory" lettering, level with the middle
   // of the two words.
@@ -43,7 +56,10 @@ export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanis
   // Spanish: middle of the Florida peninsula
   const [su, sv] = landNear(0.52, 0.89, 0, 1, 10)
   const [sx, sz] = toWorld(su, sv)
-  return { british: { x: bx, z: bz }, french: { x: fx, z: fz }, spanish: { x: sx, z: sz } }
+  // Spanish settlements: on the Gulf coast at the west end of the "French and Spanish Settlements"
+  // lettering, so the two flags stand at the ends of the words.
+  const G = settlementsFlag()
+  return { british: { x: bx, z: bz }, french: { x: fx, z: fz }, spanish: { x: sx, z: sz }, spanishSettlements: G }
 }
 
 /** Text aspect (width / height) of one or more lines in the map font, measured once in the browser. */
@@ -85,7 +101,7 @@ export function fitOnLand(cx: number, cz: number, w: number, h: number, minScale
   return { x: cx, z: cz, scale: minScale }
 }
 
-const FRENCH = { key: 'french' as 'french' | 'spanish', lines: ['French Territory'], px: 110, height: 13 }
+const FRENCH = { key: 'french' as 'french' | 'spanish', lines: ['French and Spanish', 'Settlements'], px: 96, height: 16 }
 /** Where the French lettering sits (sheet space), independent of the flag pole beside it. */
 const FRENCH_WORD_ANCHOR = { x: (0.265 - 0.5) * MAP_W, z: (0.79 - 0.5) * MAP_D }
 const SPANISH = { key: 'spanish' as 'french' | 'spanish', lines: ['SPANISH', 'TERRITORY'], px: 84, height: 16 }
@@ -124,6 +140,11 @@ export function clearOfTerritory(x: number, z: number, words: TerritoryWord[], p
   for (const w of words) {
     if (Math.abs(x - w.x) < w.width / 2 + pad && Math.abs(z - w.z) < w.height / 2 + pad) return false
     if (Math.hypot(x - w.flag.x, z - w.flag.z) < 8) return false
+  }
+  // The Spanish settlements flag stands with the French one, but belongs to no word of its own.
+  {
+    const G = settlementsFlag()
+    if (Math.hypot(x - G.x, z - G.z) < 8) return false
   }
   return true
 }

@@ -434,6 +434,64 @@ function CubaIsland({ u, v }: { u: number; v: number }) {
   )
 }
 
+
+/**
+ * The Bahamas, drawn as a chain of small island sprites on the sea far to the east of Cuba:
+ * six little islands in the same inked-chart style, each a rounded blob with a coast line.
+ */
+function BahamasIslands({ u, v }: { u: number; v: number }) {
+  const [x, z] = toWorld(u, v)
+  const tex = useMemo(() => {
+    const W = 512, H = 256
+    const canvas = document.createElement('canvas')
+    canvas.width = W; canvas.height = H
+    const ctx = canvas.getContext('2d')!
+    ctx.clearRect(0, 0, W, H)
+    // The chain, running north-west to south-east: (x, y, radius) in canvas pixels.
+    const isles: [number, number, number][] = [
+      [70, 96, 26], [128, 128, 20], [196, 112, 30], [262, 150, 18], [330, 118, 24], [398, 156, 16],
+    ]
+    for (const [ix, iy, r] of isles) {
+      ctx.beginPath()
+      // A slightly irregular blob, so the islands do not read as perfect circles.
+      for (let a = 0; a <= 24; a++) {
+        const t = (a / 24) * Math.PI * 2
+        const rr = r * (0.82 + 0.18 * Math.sin(t * 3 + ix))
+        const px = ix + Math.cos(t) * rr * 1.5
+        const py = iy + Math.sin(t) * rr
+        if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py)
+      }
+      ctx.closePath()
+      ctx.fillStyle = '#c9b183'
+      ctx.fill()
+      ctx.strokeStyle = '#4a3520'
+      ctx.lineWidth = 3
+      ctx.stroke()
+      ctx.save()
+      ctx.clip()
+      const grad = ctx.createLinearGradient(0, iy - r, 0, iy + r)
+      grad.addColorStop(0, 'rgba(90,66,38,0.26)')
+      grad.addColorStop(0.5, 'rgba(255,245,220,0.12)')
+      grad.addColorStop(1, 'rgba(90,66,38,0.22)')
+      ctx.fillStyle = grad
+      ctx.fillRect(ix - r * 2, iy - r * 2, r * 4, r * 4)
+      ctx.restore()
+    }
+    const t = new THREE.CanvasTexture(canvas)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 8
+    return t
+  }, [])
+  return (
+    <group position={[x, WATER_Y + 0.12, z]} rotation={[0, 0.04, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[23, 11.5]} />
+        <meshBasicMaterial map={tex} transparent depthWrite={false} />
+      </mesh>
+    </group>
+  )
+}
+
 /** A Spanish flag on a pole: red with a yellow band across the middle. The cloth waves in the wind. */
 function SpanishFlag({ u, v }: { u: number; v: number }) {
   const [x, z] = toWorld(u, v)
@@ -543,9 +601,11 @@ export default function Landmarks() {
       <RumShip u={0.848} v={0.383} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
       <CubaIsland u={0.545} v={0.845} />
+      {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}
+      <BahamasIslands u={0.885} v={0.828} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
       <SpanishFlag u={-0.340} v={0.800} />
-      <SpanishTerritoryLabel u={-0.520} v={0.785} />
+      <SpanishTerritoryLabel u={-0.340} v={0.780} />
       {/* A little church at the bottom-left of Pennsylvania. */}
       <Church u={0.405} v={0.489} />
       {/* A cattle pen west of North Carolina. */}

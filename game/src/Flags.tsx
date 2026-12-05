@@ -51,13 +51,16 @@ export default function Flags() {
   const { flags, timeU } = useMemo(() => {
     const A = flagAnchors()
     const { x: bx, z: bz } = A.british, { x: fx, z: fz } = A.french, { x: sx, z: sz } = A.spanish
+    const { x: gx, z: gz } = A.spanishSettlements
     const timeU = { value: 0 }
     const mk = (kind: 'gb' | 'fr' | 'es', x: number, z: number, phase: number) => {
       const mat = new THREE.ShaderMaterial({ uniforms: { uTime: timeU, uPhase: { value: phase }, uMap: { value: flagTexture(kind) } }, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide })
       const geo = new THREE.PlaneGeometry(CLOTH_W, CLOTH_H, 16, 6); geo.translate(CLOTH_W / 2, 0, 0)
       return { x, z, y: heightAtXZ(x, z), mat, geo }
     }
-    return { flags: [mk('gb', bx, bz, 0), mk('fr', fx, fz, 2), mk('es', sx, sz, 4)], timeU }
+    // The fourth flag stands with the "French and Spanish Settlements" lettering: a Spanish
+    // flag, waving like the one in Florida, at the west end of those words.
+    return { flags: [mk('gb', bx, bz, 0), mk('fr', fx, fz, 2), mk('es', sx, sz, 4), mk('es', gx, gz, 5.5)], timeU }
   }, [])
   useFrame((s) => { timeU.value = s.clock.elapsedTime })
   void toSheet

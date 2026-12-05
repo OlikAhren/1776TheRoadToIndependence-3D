@@ -3,7 +3,8 @@
 // Each place is a small group of meshes placed by sheet coordinates, so the owner can ask for a
 // mill in "the upper part of New York" and it lands where New York is on the map.
 import * as THREE from 'three'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { heightAtXZ, toWorld, WATER_Y } from './terrain'
 
 const GREEN = '#6f9a3f'
@@ -57,6 +58,36 @@ function CropField({ u, v, rows, cols, kind }: { u: number; v: number; rows: num
             </>
           )}
         </group>
+      ))}
+    </group>
+  )
+}
+
+
+/** A slow column of smoke drifting up from a chimney. */
+function Smoke({ x, y, z }: { x: number; y: number; z: number }) {
+  const ref = useRef<THREE.Group>(null)
+  const puffs = useMemo(() => Array.from({ length: 7 }, (_, i) => i), [])
+  useFrame((s) => {
+    const t = s.clock.elapsedTime
+    if (!ref.current) return
+    ref.current.children.forEach((child, i) => {
+      const age = (t * 0.35 + i / puffs.length) % 1
+      child.position.set(Math.sin(age * 4 + i) * age * 3.5, age * 11, Math.cos(age * 3 + i) * age * 2)
+      const m = child as THREE.Mesh
+      const mat = m.material as THREE.MeshBasicMaterial
+      mat.opacity = 0.34 * (1 - age)
+      const sc = 1 + age * 2.6
+      m.scale.setScalar(sc)
+    })
+  })
+  return (
+    <group ref={ref} position={[x, y, z]}>
+      {puffs.map((i) => (
+        <mesh key={i}>
+          <sphereGeometry args={[1.1, 7, 6]} />
+          <meshBasicMaterial color="#cfc9bd" transparent opacity={0.3} depthWrite={false} />
+        </mesh>
       ))}
     </group>
   )
@@ -133,6 +164,7 @@ function IndustrialMill({ u, v, scale = 1 }: { u: number; v: number; scale?: num
       <mesh position={[0, 4.5, 0]} castShadow receiveShadow><boxGeometry args={[11, 9, 8]} /><meshStandardMaterial color={BRICK} roughness={0.9} /></mesh>
       <mesh position={[0, 9.6, 0]} castShadow><boxGeometry args={[11.8, 1.2, 8.8]} /><meshStandardMaterial color={DARK} roughness={0.9} /></mesh>
       <mesh position={[-4, 13, -2]} castShadow><cylinderGeometry args={[1.0, 1.4, 17, 10]} /><meshStandardMaterial color={BRICK} roughness={0.95} /></mesh>
+      <Smoke x={-4} y={21.5} z={-2} />
       <mesh position={[0, 4, 0]} castShadow><boxGeometry args={[12.2, 1.0, 0.6]} /><meshStandardMaterial color={STONE} roughness={0.9} /></mesh>
       <mesh position={[7.5, 1.8, 3]} castShadow receiveShadow><boxGeometry args={[6, 3.6, 5]} /><meshStandardMaterial color={STONE} roughness={0.9} /></mesh>
     </group>
@@ -159,10 +191,11 @@ export default function Landmarks() {
   return (
     <group>
       {/* Corn below the teepee camp by the British Territory. */}
-      <CropField u={0.100} v={0.615} rows={4} cols={7} kind="corn" />
+      <CropField u={0.100} v={0.595} rows={4} cols={7} kind="corn" />
       {/* A lighthouse north-east of New Hampshire, with a boat and fish offshore. */}
-      <Lighthouse u={0.735} v={0.330} />
-      <FishingBoat u={0.780} v={0.345} />
+      <Lighthouse u={0.735} v={0.315} />
+      <FishingBoat u={0.800} v={0.330} />
+      <FishingBoat u={0.700} v={0.450} />
       {/* A sawmill in the north woods of New York. */}
       <LoggingMill u={0.575} v={0.355} />
       {/* An industrial mill in the west of Pennsylvania. */}
@@ -171,7 +204,7 @@ export default function Landmarks() {
       <CropField u={0.450} v={0.600} rows={3} cols={5} kind="tobacco" />
       {/* A cotton plantation in the south of Georgia. */}
       <Plantation u={0.360} v={0.682} />
-      <CropField u={0.350} v={0.790} rows={3} cols={5} kind="cotton" />
+      <CropField u={0.365} v={0.775} rows={3} cols={5} kind="cotton" />
     </group>
   )
 }

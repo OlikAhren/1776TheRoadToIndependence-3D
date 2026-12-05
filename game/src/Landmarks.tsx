@@ -118,7 +118,7 @@ function Church({ u, v }: { u: number; v: number }) {
   const ROOF_C = "#6d4a33"
   return (
     // Turned a quarter turn so the front door faces south, towards the player.
-    <group position={[x, y, z]} rotation={[0, Math.PI / 2, 0]}>
+    <group position={[x, y, z]} rotation={[0, Math.PI / 2, 0]} scale={0.85}>
       {/* nave */}
       <mesh position={[0, 1.7, 0]} castShadow receiveShadow>
         <boxGeometry args={[7.5, 3.4, 4.4]} />
@@ -405,7 +405,7 @@ export default function Landmarks() {
       {/* A sawmill in the north woods of New York. */}
       <LoggingMill u={0.575} v={0.355} />
       {/* An industrial mill in the west of Pennsylvania. */}
-      <IndustrialMill u={0.425} v={0.455} scale={0.75} />
+      <IndustrialMill u={0.418} v={0.455} scale={0.6375} />
       {/* Tobacco in the south-west of Virginia. */}
       <CropField u={0.450} v={0.592} rows={3} cols={5} kind="tobacco" />
       {/* A new dock on the North Carolina coast, with a blue boat anchored just to its right. */}
@@ -421,7 +421,7 @@ export default function Landmarks() {
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
       <SpanishFlag u={-0.340} v={0.800} />
       {/* A little church at the bottom-left of Pennsylvania. */}
-      <Church u={0.412} v={0.489} />
+      <Church u={0.405} v={0.489} />
       {/* A cattle pen west of North Carolina. */}
       <CattlePen u={0.385} v={0.638} />
       {/* Indigo in place of the old South Carolina house, a little to the left. */}

@@ -35,7 +35,7 @@ export function landNear(u: number, v: number, du: number, dv: number, inl = 8):
  * given directly in sheet space: the land mask does not cover u < 0, so a land search would
  * clamp to the sheet's edge and give the wrong place.
  */
-const SPANISH_WEST = { u: -0.340, v: 0.800 }
+const SPANISH_WEST = { u: -0.310, v: 0.800 }
 
 let SETTLEMENTS_FLAG: FlagAnchor | null = null
 /** The Spanish flag that stands with the "French and Spanish Settlements" lettering.

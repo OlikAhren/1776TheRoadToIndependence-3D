@@ -267,7 +267,7 @@ export function colonyIndexAt(u: number, v: number): number {
 }
 
 /** Where the "Gulf of Mexico" label sits (sheet space): open water south-west of Florida. */
-export const GULF_OF_MEXICO_LABEL = { u: 0.30, v: 0.90, width: 64 }
+export const GULF_OF_MEXICO_LABEL = { u: 0.272, v: 0.90, width: 64 }
 
 const RIDGE_WORLD: Pt[] = RIDGE.map(([u, v]) => toWorld(u, v))
 export const ridgeDistanceWorld = (x: number, z: number) => distanceToPolyline(x, z, RIDGE_WORLD)

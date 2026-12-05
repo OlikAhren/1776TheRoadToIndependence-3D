@@ -517,7 +517,7 @@ function SpanishTerritoryLabel({ u, v }: { u: number; v: number }) {
     t.anisotropy = 8
     return { tex: t, aspect: w / h }
   }, [])
-  const height = 11
+  const height = 9.5
   const width = height * aspect
   return (
     <mesh position={[x, heightAtXZ(x, z) + 0.5, z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
@@ -558,7 +558,7 @@ export default function Landmarks() {
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}
       <BahamasIslands u={0.655} v={0.950} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
-      <SpanishTerritoryLabel u={-0.340} v={0.855} />
+      <SpanishTerritoryLabel u={-0.310} v={0.855} />
       {/* A little church at the bottom-left of Pennsylvania. */}
       <Church u={0.405} v={0.489} />
       {/* A cattle pen west of North Carolina. */}

@@ -274,7 +274,7 @@ function fortGeo() {
  *  "Spanish Territory" lettering. */
 function fortSpots() {
   const out: [number, number, number][] = []
-  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.340, 0.828]]
+  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.310, 0.828]]
   for (const [u, v] of places) {
     // West of the sheet (u < 0) the land is Mexico, which the mask does not cover: test the real
     // Gulf-coast ring there, or the fort would be dropped as "water".
@@ -369,7 +369,7 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   // Five more on the southern coast, far left towards the western range.
   pick(spanish, -0.28, -0.04, 0.78, 0.84, 5, 12)
   // Ten more around the fort, between the hurricane and the western mountains.
-  pick(spanish, -0.375, -0.295, 0.815, 0.842, 15, 8)
+  pick(spanish, -0.345, -0.265, 0.815, 0.842, 15, 8)
   // Five French soldiers west of the "French Territory" lettering.
   pick(french, -0.02, 0.13, 0.76, 0.83, 5)
   // Three more around the French flag itself, out on the Gulf coast.

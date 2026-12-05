@@ -10,7 +10,7 @@ import { britRibbon } from './britRibbon'
 export interface FlagAnchor { x: number; z: number }
 
 export interface TerritoryWord {
-  key: 'french' | 'spanish'
+  key: 'french' | 'spanish' | 'british'
   lines: string[] // centred lines of lettering
   px: number // canvas font size of the lettering
   height: number // world height of the whole block on the ground
@@ -30,6 +30,13 @@ export function landNear(u: number, v: number, du: number, dv: number, inl = 8):
   return [u, v]
 }
 
+/**
+ * The Spanish flag that stands above the western fort (in Mexico, west of the sheet). It is
+ * given directly in sheet space: the land mask does not cover u < 0, so a land search would
+ * clamp to the sheet's edge and give the wrong place.
+ */
+const SPANISH_WEST = { u: -0.340, v: 0.800 }
+
 let SETTLEMENTS_FLAG: FlagAnchor | null = null
 /** The Spanish flag that stands with the "French and Spanish Settlements" lettering.
  *  Cached: the land search is not cheap and this is asked for once per prop candidate. */
@@ -44,7 +51,7 @@ function settlementsFlag(): FlagAnchor {
 
 /** World positions of the flag poles (British, French, Spanish in Florida, and the Spanish
  *  flag that stands beside the "French and Spanish Settlements" lettering). */
-export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanish: FlagAnchor; spanishSettlements: FlagAnchor } {
+export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanish: FlagAnchor; spanishSettlements: FlagAnchor; spanishWest: FlagAnchor } {
   const R = britRibbon()
   // British: just to the left (west) of the "British Territory" lettering, level with the middle
   // of the two words.
@@ -59,7 +66,11 @@ export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanis
   // Spanish settlements: on the Gulf coast at the west end of the "French and Spanish Settlements"
   // lettering, so the two flags stand at the ends of the words.
   const G = settlementsFlag()
-  return { british: { x: bx, z: bz }, french: { x: fx, z: fz }, spanish: { x: sx, z: sz }, spanishSettlements: G }
+  const [wx, wz] = toWorld(SPANISH_WEST.u, SPANISH_WEST.v)
+  return {
+    british: { x: bx, z: bz }, french: { x: fx, z: fz }, spanish: { x: sx, z: sz },
+    spanishSettlements: G, spanishWest: { x: wx, z: wz },
+  }
 }
 
 /** Text aspect (width / height) of one or more lines in the map font, measured once in the browser. */
@@ -104,7 +115,8 @@ export function fitOnLand(cx: number, cz: number, w: number, h: number, minScale
 const FRENCH = { key: 'french' as 'french' | 'spanish', lines: ['French and Spanish', 'Settlements'], px: 96, height: 16 }
 /** Where the French lettering sits (sheet space), independent of the flag pole beside it. */
 const FRENCH_WORD_ANCHOR = { x: (0.265 - 0.5) * MAP_W, z: (0.79 - 0.5) * MAP_D }
-const SPANISH = { key: 'spanish' as 'french' | 'spanish', lines: ['SPANISH', 'TERRITORY'], px: 84, height: 16 }
+// Florida was British in 1776, so its lettering and its flag are British too.
+const FLORIDA = { key: 'british' as 'french' | 'spanish' | 'british', lines: ['BRITISH', 'TERRITORY'], px: 84, height: 16 }
 
 /**
  * The two territory words and the flags above them.
@@ -113,7 +125,7 @@ const SPANISH = { key: 'spanish' as 'french' | 'spanish', lines: ['SPANISH', 'TE
  */
 export function territoryWords(): TerritoryWord[] {
   const A = flagAnchors()
-  const build = (spec: typeof FRENCH, flag: FlagAnchor, dx: number, dz: number, onLand: boolean, centred = false): TerritoryWord => {
+  const build = (spec: typeof FRENCH | typeof FLORIDA, flag: FlagAnchor, dx: number, dz: number, onLand: boolean, centred = false): TerritoryWord => {
     const aspect = textAspect(spec.lines, spec.px)
     const width = spec.height * aspect
     // `centred` puts the flag directly above the middle of the words (the rectangle is centred on it).
@@ -130,9 +142,9 @@ export function territoryWords(): TerritoryWord[] {
   // own anchor so moving the pole does not drag the lettering with it.
   const french = build(FRENCH, FRENCH_WORD_ANCHOR, 0, FRENCH.height / 2 + 8, true)
   french.flag = A.french
-  // Spanish: the flag stands centred directly above the words on the peninsula below it.
-  const spanish = build(SPANISH, A.spanish, 0, SPANISH.height / 2 + 4, false, true)
-  return [french, spanish]
+  // Florida: the flag stands centred directly above the words on the peninsula below it.
+  const florida = build(FLORIDA, A.spanish, 0, FLORIDA.height / 2 + 4, false, true)
+  return [french, florida]
 }
 
 /** True when a world point is clear of the territory words and their flags (no sprite may stand there). */
@@ -141,10 +153,13 @@ export function clearOfTerritory(x: number, z: number, words: TerritoryWord[], p
     if (Math.abs(x - w.x) < w.width / 2 + pad && Math.abs(z - w.z) < w.height / 2 + pad) return false
     if (Math.hypot(x - w.flag.x, z - w.flag.z) < 8) return false
   }
-  // The Spanish settlements flag stands with the French one, but belongs to no word of its own.
+  // The Spanish settlements flag stands with the French one, and the western Spanish flag stands
+  // above the fort; neither belongs to a word of its own.
   {
     const G = settlementsFlag()
     if (Math.hypot(x - G.x, z - G.z) < 8) return false
+    const [wx, wz] = toWorld(SPANISH_WEST.u, SPANISH_WEST.v)
+    if (Math.hypot(x - wx, z - wz) < 8) return false
   }
   return true
 }

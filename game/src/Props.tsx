@@ -328,6 +328,8 @@ const SOLDIER_MATS = [std('#6b1f24'), std('#2f4f86'), std('#c8a27a'), std('#2a2a
 // Spanish troops wear a dark red coat, French troops a blue one.
 const SOLDIER_MATS_SPANISH = SOLDIER_MATS.map((m, i) => (i === 0 ? std('#6b1f24') : m))
 const SOLDIER_MATS_FRENCH = SOLDIER_MATS.map((m, i) => (i === 0 ? std('#2f4f86') : m))
+// British redcoats: a brighter scarlet coat with blue facings.
+const SOLDIER_MATS_BRITISH = SOLDIER_MATS.map((m, i) => (i === 0 ? std('#b3272d') : i === 1 ? std('#2f4f86') : m))
 function soldierGeo() {
   const parts: Part[] = []; const add = mk(parts)
   add(new THREE.BoxGeometry(0.9, 1.5, 0.6), 0, [0, 1.55, 0])        // coat
@@ -343,10 +345,11 @@ function soldierGeo() {
 }
 
 /** Where the foot soldiers walk. */
-function soldierSpots(): { spanish: [number, number, number][]; french: [number, number, number][] } {
+function soldierSpots(): { spanish: [number, number, number][]; french: [number, number, number][]; british: [number, number, number][] } {
   const rand = mulberry32(7717)
   const spanish: [number, number, number][] = []
   const french: [number, number, number][] = []
+  const british: [number, number, number][] = []
   const pick = (list: [number, number, number][], u0: number, u1: number, v0: number, v1: number, want: number, near = 6) => {
     for (let k = 0; k < 40000 && list.length < want; k++) {
       const u = u0 + rand() * (u1 - u0), v = v0 + rand() * (v1 - v0)
@@ -359,8 +362,10 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
       list.push([x, rand() * Math.PI * 2, z])
     }
   }
-  // Five Spanish soldiers around Florida.
-  pick(spanish, 0.45, 0.57, 0.86, 0.95, 5)
+  // British redcoats hold Florida, which is British territory: a full company around the
+  // "British Territory" lettering and along the peninsula itself.
+  pick(british, 0.44, 0.58, 0.86, 0.95, 14, 7)
+  pick(british, 0.415, 0.475, 0.68, 0.83, 12, 6)
   // Five more on the southern coast, far left towards the western range.
   pick(spanish, -0.28, -0.04, 0.78, 0.84, 5, 12)
   // Ten more around the fort, between the hurricane and the western mountains.
@@ -371,7 +376,7 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   pick(french, 0.205, 0.285, 0.775, 0.830, 8, 8)
   // Four more around the French fort, out west on the Gulf coast.
   pick(french, -0.105, -0.035, 0.780, 0.830, 12, 8)
-  return { spanish, french }
+  return { spanish, french, british }
 }
 
 // A teepee: a tall cone of hide with a smoke flap at the top.
@@ -447,6 +452,7 @@ export default function Props() {
   const navyRefs = useRef<(THREE.InstancedMesh | null)[]>([]), merRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const natRefs = useRef<(THREE.InstancedMesh | null)[]>([]), bufRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const solRefs = useRef<(THREE.InstancedMesh | null)[]>([]), frRefs = useRef<(THREE.InstancedMesh | null)[]>([])
+  const brRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const mountRefs = useRef<(THREE.InstancedMesh | null)[]>([]), cowRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const gatRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const tmp = useMemo(() => ({ o: new THREE.Object3D() }), [])
@@ -499,6 +505,8 @@ export default function Props() {
     wander(cowRefs.current, data.longhornAnchors, 1.4, WALK * 0.4, 3.0)
     wander(mountRefs.current, data.mountAnchors, 1.0, WALK * 0.8, 4.5)
     wander(frRefs.current, data.soldierAnchors.french, 1.0, WALK * 0.55, 3.5)
+    // The British redcoats in Florida patrol their own ground.
+    wander(brRefs.current, data.soldierAnchors.british, 1.0, WALK * 0.55, 3.5)
     // The alligators crawl much more slowly than the buffalo walk.
     wander(gatRefs.current, data.gatAnchors, 1.1, 0.045, 2.2)
   })
@@ -517,6 +525,7 @@ export default function Props() {
       }))}
       {data.soldierGeo.map((g, m) => <instancedMesh key={'sp' + m} ref={(r) => { solRefs.current[m] = r }} args={[g, SOLDIER_MATS_SPANISH[m], data.soldierAnchors.spanish.length]} castShadow frustumCulled={false} />)}
       {data.soldierGeo.map((g, m) => <instancedMesh key={'fr' + m} ref={(r) => { frRefs.current[m] = r }} args={[g, SOLDIER_MATS_FRENCH[m], data.soldierAnchors.french.length]} castShadow frustumCulled={false} />)}
+      {data.soldierGeo.map((g, m) => <instancedMesh key={'br' + m} ref={(r) => { brRefs.current[m] = r }} args={[g, SOLDIER_MATS_BRITISH[m], data.soldierAnchors.british.length]} castShadow frustumCulled={false} />)}
       {data.navyGeo.map((g, m) => <instancedMesh key={'n' + m} ref={(r) => { navyRefs.current[m] = r }} args={[g, SHIP_MATS[m], navy.length]} castShadow frustumCulled={false} />)}
       {data.merGeo.map((g, m) => <instancedMesh key={'m' + m} ref={(r) => { merRefs.current[m] = r }} args={[g, SHIP_MATS[m], mer.length]} castShadow frustumCulled={false} />)}
     </group>

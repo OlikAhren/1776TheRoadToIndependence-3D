@@ -274,6 +274,21 @@ function IndustrialMill({ u, v, scale = 1 }: { u: number; v: number; scale?: num
   )
 }
 
+
+/** A Spanish flag on a pole: red with a yellow band across the middle. */
+function SpanishFlag({ u, v }: { u: number; v: number }) {
+  const [x, z] = toWorld(u, v)
+  const y = heightAtXZ(x, z)
+  return (
+    <group position={[x, y, z]} rotation={[0, 0.5, 0]}>
+      <mesh position={[0, 5.5, 0]} castShadow><cylinderGeometry args={[0.22, 0.3, 11, 8]} /><meshStandardMaterial color="#5a4028" roughness={0.95} /></mesh>
+      <mesh position={[2.0, 8.4, 0]} castShadow><boxGeometry args={[4.2, 3.0, 0.16]} /><meshStandardMaterial color="#a3231d" roughness={0.9} /></mesh>
+      <mesh position={[2.0, 8.4, 0.02]} castShadow><boxGeometry args={[4.2, 1.1, 0.16]} /><meshStandardMaterial color="#e0b43c" roughness={0.9} /></mesh>
+      <mesh position={[0, 11.2, 0]}><sphereGeometry args={[0.3, 7, 6]} /><meshStandardMaterial color="#d9a82a" metalness={0.5} roughness={0.4} /></mesh>
+    </group>
+  )
+}
+
 export default function Landmarks() {
   return (
     <group>
@@ -297,6 +312,8 @@ export default function Landmarks() {
       {/* A second dock and rum ship on Rhode Island's east shore. */}
       <BoatDock u={0.800} v={0.385} />
       <RumShip u={0.818} v={0.383} />
+      {/* A Spanish flag beside the fort west of the hurricane. */}
+      <SpanishFlag u={-0.140} v={0.845} />
       {/* A cattle pen west of North Carolina. */}
       <CattlePen u={0.385} v={0.638} />
       {/* Indigo in place of the old South Carolina house, a little to the left. */}

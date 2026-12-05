@@ -274,7 +274,7 @@ function fortGeo() {
  *  "Spanish Territory" lettering. */
 function fortSpots() {
   const out: [number, number, number][] = []
-  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884]]
+  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.160, 0.838]]
   for (const [u, v] of places) {
     if (!isLandAt(u, v)) continue
     const [x, z] = toWorld(u, v)
@@ -359,6 +359,8 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   pick(spanish, 0.45, 0.57, 0.86, 0.95, 5)
   // Five more on the southern coast, far left towards the western range.
   pick(spanish, -0.28, -0.04, 0.78, 0.84, 5, 12)
+  // Ten more around the new fort, west of the hurricane.
+  pick(spanish, -0.200, -0.125, 0.818, 0.858, 15, 8)
   // Five French soldiers west of the "French Territory" lettering.
   pick(french, -0.02, 0.13, 0.76, 0.83, 5)
   // Three more around the French flag itself, out on the Gulf coast.

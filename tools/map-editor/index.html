@@ -549,7 +549,15 @@ $('coast-draw').onclick = () => {
   // and the Mexican Gulf shore west of the sheet (from the coastline ring).
   coastDraft = maskEdgePoints().concat((st && st.gulfCoast) || []);
   coastDraft.sort((a, b) => a[0] - b[0]);
-  status('The current coastline is loaded (sheet and Mexico): drag points to move them, click to add more, then "Save coastline".');
+  // The Mexican shore is west of the sheet, so fit the view to the whole drawing - otherwise the
+  // points they need are off-screen.
+  const box = $('stage').getBoundingClientRect();
+  const xs = coastDraft.map((p) => p[0]), ys = coastDraft.map((p) => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  scale = Math.min((box.width - 20) / Math.max(120, maxX - minX), (box.height - 20) / Math.max(120, maxY - minY));
+  ox = minX - 30 / scale; oy = minY - 30 / scale;
+  resize();
+  status('The current coastline is loaded (the sheet and Mexico): drag points to move them, click to add more, then "Save coastline".');
   previewCoast();
 };
 $('coast-close').onclick = () => {

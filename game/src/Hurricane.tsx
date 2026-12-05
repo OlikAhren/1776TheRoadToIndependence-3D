@@ -5,8 +5,9 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { toWorld, WATER_Y } from './terrain'
 
-const CENTRE_U = 0.205, CENTRE_V = 0.872
+const CENTRE_U = 0.115, CENTRE_V = 0.878
 const R0 = 6, R1 = 34        // arm radius in world units
+const HOVER = 13            // world units above the water, so the storm clears the shoreline
 const ARMS = 2
 const TURNS = 1.35            // how far each arm winds around the eye
 const THICK = 2.6
@@ -45,7 +46,7 @@ export default function Hurricane() {
   })
 
   return (
-    <group position={[cx, WATER_Y + 0.35, cz]}>
+    <group position={[cx, WATER_Y + HOVER, cz]}>
       <group ref={ref}>
         {geos.map((g, i) => (
           <mesh key={i} geometry={g} rotation={[0, (i / ARMS) * Math.PI * 2, 0]} renderOrder={3}>

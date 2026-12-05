@@ -378,15 +378,47 @@ function IndustrialMill({ u, v, scale = 1 }: { u: number; v: number; scale?: num
 }
 
 
-/** A Spanish flag on a pole: red with a yellow band across the middle. */
+/** A Spanish flag on a pole: red with a yellow band across the middle. The cloth waves in the wind. */
 function SpanishFlag({ u, v }: { u: number; v: number }) {
   const [x, z] = toWorld(u, v)
   const y = heightAtXZ(x, z)
+  // The flag is 15% larger than before: the pole stays, the cloth grows.
+  const W = 4.2 * 1.15, H = 3.0 * 1.15, BAND = 1.1 * 1.15
+  const STRIPS = 7
+  const stripW = W / STRIPS
+  const strips = useRef<(THREE.Group | null)[]>([])
+  useFrame((st) => {
+    const t = st.clock.elapsedTime
+    strips.current.forEach((g, i) => {
+      if (!g) return
+      // A travelling wave down the length of the flag: each strip trails the one before it.
+      const p = t * 2.2 - i * 0.55
+      g.rotation.y = Math.sin(p) * 0.28
+      g.rotation.z = Math.sin(p * 0.85 + 1.1) * 0.09
+      g.position.y = Math.sin(p * 0.9) * 0.12
+    })
+  })
   return (
     <group position={[x, y, z]} rotation={[0, 0.5, 0]}>
       <mesh position={[0, 5.5, 0]} castShadow><cylinderGeometry args={[0.22, 0.3, 11, 8]} /><meshStandardMaterial color="#5a4028" roughness={0.95} /></mesh>
-      <mesh position={[2.0, 8.4, 0]} castShadow><boxGeometry args={[4.2, 3.0, 0.16]} /><meshStandardMaterial color="#a3231d" roughness={0.9} /></mesh>
-      <mesh position={[2.0, 8.4, 0.02]} castShadow><boxGeometry args={[4.2, 1.1, 0.16]} /><meshStandardMaterial color="#e0b43c" roughness={0.9} /></mesh>
+      <group position={[0.35, 8.4, 0]}>
+        {Array.from({ length: STRIPS }, (_, i) => (
+          <group
+            key={i}
+            position={[i * stripW, 0, 0]}
+            ref={(g) => { strips.current[i] = g }}
+          >
+            <mesh position={[stripW / 2, 0, 0]} castShadow>
+              <boxGeometry args={[stripW, H, 0.16]} />
+              <meshStandardMaterial color="#a3231d" roughness={0.9} />
+            </mesh>
+            <mesh position={[stripW / 2, 0, 0.03]} castShadow>
+              <boxGeometry args={[stripW, BAND, 0.16]} />
+              <meshStandardMaterial color="#e0b43c" roughness={0.9} />
+            </mesh>
+          </group>
+        ))}
+      </group>
       <mesh position={[0, 11.2, 0]}><sphereGeometry args={[0.3, 7, 6]} /><meshStandardMaterial color="#d9a82a" metalness={0.5} roughness={0.4} /></mesh>
     </group>
   )

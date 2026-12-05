@@ -226,9 +226,10 @@ function longhornSpots() {
   const out: [number, number, number][] = []
   const want = 36
   for (let k = 0; k < 90000 && out.length < want; k++) {
-    // The first half grazes in the western country; the rest along the bottom coast line.
-    const south = out.length >= 12
-    const u = south ? -0.10 + rand() * 0.48 : -0.36 + rand() * 0.32
+    // The first herd grazes just to the right of the western mountains; the rest along the
+    // southern coast, well west of the "French Territory" lettering.
+    const south = out.length >= 16
+    const u = south ? -0.30 + rand() * 0.34 : -0.46 + rand() * 0.18
     const v = south ? 0.775 + rand() * 0.060 : 0.26 + rand() * 0.46
     if (!isLandAt(u, v)) continue
     if (inlandAt(u, v) < 4) continue

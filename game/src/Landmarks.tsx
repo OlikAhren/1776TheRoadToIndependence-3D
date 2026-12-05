@@ -293,7 +293,10 @@ export default function Landmarks() {
       {/* A small dock on Maryland's Atlantic shore, just below Delaware. */}
       <BoatDock u={0.628} v={0.520} />
       {/* A rum ship lying at anchor beside the dock. */}
-      <RumShip u={0.660} v={0.518} />
+      <RumShip u={0.672} v={0.518} />
+      {/* A second dock and rum ship on Rhode Island's east shore. */}
+      <BoatDock u={0.800} v={0.385} />
+      <RumShip u={0.818} v={0.383} />
       {/* A cattle pen west of North Carolina. */}
       <CattlePen u={0.385} v={0.638} />
       {/* Indigo in place of the old South Carolina house, a little to the left. */}

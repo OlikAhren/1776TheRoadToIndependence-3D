@@ -12,11 +12,11 @@ import { colonyLabelAspect } from './MapLabels'
 import { territoryWords, clearOfTerritory } from './territory'
 
 /** Total trees, and the share of each zone. */
-export const TREE_COUNT = 1450
-const RIDGE_SHARE = 0.34 // dense band along the Appalachians (within RIDGE_BAND of the crest, sheet units)
-const WEST_SHARE = 0.25 // broad scatter over British territory, on the sheet
-const FAR_SHARE = 0.335 // far west: the land beyond the sheet's west edge (u < 0)
-const SOUTH_SHARE = 0.06 // the southern coast by the Gulf of Mexico (the guessed coastline)
+export const TREE_COUNT = 1650
+const RIDGE_SHARE = 0.32 // dense band along the Appalachians (within RIDGE_BAND of the crest, sheet units)
+const WEST_SHARE = 0.23 // broad scatter over British territory, on the sheet
+const FAR_SHARE = 0.30 // far west: the land beyond the sheet's west edge (u < 0)
+const SOUTH_SHARE = 0.12 // the southern coast by the Gulf of Mexico (the guessed coastline)
 // the remaining ~1.5% are sparse trees inside the colonies (about 10% of the old share)
 const TREE_SCALE = 2 // trees are twice their former size
 const RIDGE_BAND = 0.03

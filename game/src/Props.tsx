@@ -69,9 +69,12 @@ function gatorGeo() {
 function gatorSpots() {
   const rand = mulberry32(2307)
   const out: [number, number, number][] = []
-  const want = 7
+  // Three in the French Territory (the Gulf coast west of the colonies), the rest in Florida.
+  const want = 10
   for (let k = 0; k < 40000 && out.length < want; k++) {
-    const u = 0.42 + rand() * 0.16, v = 0.845 + rand() * 0.085
+    const french = out.length < 3
+    const u = french ? 0.17 + rand() * 0.11 : 0.42 + rand() * 0.16
+    const v = french ? 0.800 + rand() * 0.040 : 0.845 + rand() * 0.085
     if (!isLandAt(u, v)) continue
     const inland = inlandAt(u, v)
     if (inland < 1.5 || inland > 12) continue
@@ -81,6 +84,29 @@ function gatorSpots() {
     out.push([x, rand() * Math.PI * 2, z])
   }
   return out
+}
+
+// ---------- Texas: twisters and longhorn cattle ----------
+// A twister: a leaning funnel of dust, narrowing towards the ground.
+const TWISTER_MATS = [std('#b9a98c'), std('#9a8a6d')]
+function twisterGeo() {
+  const parts: Part[] = []; const add = mk(parts)
+  add(new THREE.ConeGeometry(1.5, 7.5, 7), 0, [0, 3.75, 0])
+  add(new THREE.ConeGeometry(0.7, 3.0, 6), 1, [0.5, 1.6, 0.2])
+  return mergePerMaterial(parts, TWISTER_MATS.length)
+}
+// A longhorn: a lean body, a low head and wide, curved horns.
+const LONGHORN_MATS = [std('#7a4a32'), std('#d9c9a8'), std('#3a2a22')]
+function longhornGeo() {
+  const parts: Part[] = []; const add = mk(parts)
+  add(new THREE.BoxGeometry(3.2, 1.1, 1.3), 0, [0, 1.15, 0])            // body
+  add(new THREE.BoxGeometry(0.9, 0.8, 0.8), 0, [1.9, 1.0, 0])          // head
+  for (const s of [-1, 1]) {
+    add(new THREE.BoxGeometry(0.35, 0.35, 1.1), 1, [2.0, 1.45, s * 0.55]) // horn
+    add(new THREE.BoxGeometry(0.25, 0.25, 0.9), 1, [1.9, 1.45, s * 0.95])
+    for (const x of [-1.1, 1.1]) add(new THREE.BoxGeometry(0.28, 0.9, 0.28), 2, [x, 0.45, s * 0.45]) // legs
+  }
+  return mergePerMaterial(parts, LONGHORN_MATS.length)
 }
 
 // ---------- Ships ----------
@@ -113,7 +139,8 @@ function shipGeo(navy: boolean) {
 
 // Natives and buffalo mill about the "British Territory" strip (britRibbon.ts, the same strip the label, forest and
 // peaks use, so the forest clearance matches) and a few are scattered across the far west. None stand inside a colony.
-const N_STRIP = 16, B_STRIP = 12, N_FAR = 7, B_FAR = 9
+const N_STRIP = 16, B_STRIP = 6, N_FAR = 7, B_FAR = 9
+const B_MIDDLE = 8 // buffalo scattered evenly through the middle of the map
 function frontierSpots() {
   const rand = mulberry32(1776)
   const R = britRibbon()
@@ -152,6 +179,18 @@ function frontierSpots() {
     if (heightAtXZ(x, z) < 0.5) continue
     if (bf < B_FAR && (nf >= N_FAR || rand() < 0.4)) { put(buffalo, x, z); bf++ } else if (nf < N_FAR) { put(natives, x, z); nf++ }
   }
+  // Half the old British Territory herd moved out: these are scattered evenly through the middle
+  // of the map, between the colonies and the western range.
+  let bm = 0
+  for (let k = 0; k < 40000 && bm < B_MIDDLE; k++) {
+    const u = 0.06 + rand() * 0.42, v = 0.22 + rand() * 0.46
+    if (!isLandAt(u, v)) continue
+    if (inlandAt(u, v) < 6) continue
+    if (colonyIndexAt(u, v) >= 0) continue
+    const [x, z] = toWorld(u, v)
+    if (!okAt(x, z, 10)) continue
+    put(buffalo, x, z); bm++
+  }
   return { natives, buffalo }
 }
 
@@ -178,6 +217,43 @@ function shipSpots() {
   return out
 }
 
+/** Static instanced props (no animation): one mesh per material. */
+function useInstances(geos: THREE.BufferGeometry[], mats: THREE.Material[], matrices: THREE.Matrix4[]) {
+  return geos.map((g, m) => (
+    <instancedMesh key={m} args={[g, mats[m], matrices.length]} castShadow frustumCulled={false}
+      ref={(mesh) => { if (!mesh) return; matrices.forEach((mx, i) => mesh.setMatrixAt(i, mx)); mesh.instanceMatrix.needsUpdate = true }} />
+  ))
+}
+
+/** Twisters on the Texas plains. */
+function twisterSpots() {
+  const rand = mulberry32(5511)
+  const out: [number, number, number][] = []
+  const want = 3
+  for (let k = 0; k < 20000 && out.length < want; k++) {
+    const u = -0.02 + rand() * 0.16, v = 0.775 + rand() * 0.055
+    if (!isLandAt(u, v)) continue
+    const [x, z] = toWorld(u, v)
+    out.push([x, rand() * Math.PI * 2, z])
+  }
+  return out
+}
+
+/** Longhorn cattle on the Texas plains. */
+function longhornSpots() {
+  const rand = mulberry32(9147)
+  const out: [number, number, number][] = []
+  const want = 4
+  for (let k = 0; k < 20000 && out.length < want; k++) {
+    const u = 0.01 + rand() * 0.15, v = 0.780 + rand() * 0.050
+    if (!isLandAt(u, v)) continue
+    const [x, z] = toWorld(u, v)
+    if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 16)) continue
+    out.push([x, rand() * Math.PI * 2, z])
+  }
+  return out
+}
+
 export default function Props() {
   const data = useMemo(() => {
     const { natives, buffalo } = frontierSpots()
@@ -185,6 +261,8 @@ export default function Props() {
       natGeo: nativeGeo(), bufGeo: buffaloGeo(), navyGeo: shipGeo(true), merGeo: shipGeo(false),
       natAnchors: natives, bufAnchors: buffalo, ships: shipSpots(),
       gatGeo: gatorGeo(), gatAnchors: gatorSpots(),
+      twisterGeo: twisterGeo(), twisterAnchors: twisterSpots(),
+      longhornGeo: longhornGeo(), longhornAnchors: longhornSpots(),
     }
   }, [])
   const navy = data.ships.filter((s) => s.navy), mer = data.ships.filter((s) => !s.navy)
@@ -242,6 +320,12 @@ export default function Props() {
       {data.natGeo.map((g, m) => <instancedMesh key={'na' + m} ref={(r) => { natRefs.current[m] = r }} args={[g, NAT_MATS[m], data.natAnchors.length]} castShadow frustumCulled={false} />)}
       {data.bufGeo.map((g, m) => <instancedMesh key={'bf' + m} ref={(r) => { bufRefs.current[m] = r }} args={[g, BUF_MATS[m], data.bufAnchors.length]} castShadow frustumCulled={false} />)}
       {data.gatGeo.map((g, m) => <instancedMesh key={'ga' + m} ref={(r) => { gatRefs.current[m] = r }} args={[g, GATOR_MATS[m], data.gatAnchors.length]} castShadow frustumCulled={false} />)}
+      {useInstances(data.twisterGeo, TWISTER_MATS, data.twisterAnchors.map(([x, yaw, z]) => {
+        const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.1, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(1.5); d.updateMatrix(); return d.matrix.clone()
+      }))}
+      {useInstances(data.longhornGeo, LONGHORN_MATS, data.longhornAnchors.map(([x, yaw, z]) => {
+        const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.1, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(1.4); d.updateMatrix(); return d.matrix.clone()
+      }))}
       {data.navyGeo.map((g, m) => <instancedMesh key={'n' + m} ref={(r) => { navyRefs.current[m] = r }} args={[g, SHIP_MATS[m], navy.length]} castShadow frustumCulled={false} />)}
       {data.merGeo.map((g, m) => <instancedMesh key={'m' + m} ref={(r) => { merRefs.current[m] = r }} args={[g, SHIP_MATS[m], mer.length]} castShadow frustumCulled={false} />)}
     </group>

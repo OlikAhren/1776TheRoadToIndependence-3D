@@ -60,13 +60,29 @@ function riverPath(v0: number, phase: number): Pt[] {
   return pts
 }
 
+/** A river out in the western mountains: it starts among the peaks and runs down to the coast. */
+function mountainRiverPath(phase: number): Pt[] {
+  const pts: Pt[] = []
+  let u = -0.50, v = 0.40
+  for (let i = 0; i < 500; i++) {
+    if (!isLandAt(u, v)) break
+    pts.push(toWorld(u, v) as Pt)
+    v += 0.0016 + Math.sin(i * 0.05 + phase) * 0.0012
+    u -= 0.0020 + Math.sin(i * 0.03 + phase * 1.7) * 0.0010
+    if (u < -1.15) break
+  }
+  return pts
+}
+
 export default function Rivers() {
   const geometry = useMemo(() => {
     const rand = mulberry32(17760201)
-    // Five rivers, with a clear gap in the middle of the group.
-    const starts = [0.33, 0.39, 0.45, 0.56, 0.62]
+    // Five rivers: four run west from the ridge country, and the middle one has moved far left
+    // to run down through the western mountains.
+    const starts = [0.33, 0.39, 0.56, 0.62]
     const lines = starts
       .map((v) => riverPath(v, rand() * 6.28))
+      .concat([mountainRiverPath(rand() * 6.28)])
       .filter((p) => p.length > 12)
     return ribbon(lines, RIVER_W)
   }, [])

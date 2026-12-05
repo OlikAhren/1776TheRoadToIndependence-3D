@@ -14,6 +14,7 @@ import Props from './Props'
 import Flags from './Flags'
 import Birds from './Birds'
 import Rivers from './Rivers'
+import Hurricane from './Hurricane'
 import { getMapField } from './terrain'
 import { maskTexture } from './textures'
 
@@ -60,6 +61,7 @@ export default function GameScene() {
       <StateHouses />
       <Riders />
       <Props />
+      <Hurricane />
       <Flags />
       <Birds />
 

@@ -443,6 +443,26 @@ export function pacificU(v: number): number {
   return base + bulge + 0.03 * Math.sin(v * 9.3 + 2.1) + 0.015 * Math.sin(v * 21.7 + 0.4)
 }
 
+/**
+ * Two lakes the owner's sheet does not carry, west of the Great Lakes: Superior and Michigan.
+ * They are cut into the procedural western land (the height field drops to the sea floor there).
+ */
+export const EXTRA_LAKES: { u: number; v: number; ru: number; rv: number; tilt: number }[] = [
+  { u: -0.115, v: 0.322, ru: 0.105, rv: 0.020, tilt: -0.22 }, // Superior
+  { u: -0.082, v: 0.418, ru: 0.030, rv: 0.044, tilt: 0.10 },  // Michigan
+]
+
+/** True when the sheet point falls inside one of the extra lakes. */
+export function inExtraLake(u: number, v: number): boolean {
+  for (const L of EXTRA_LAKES) {
+    const du = u - L.u, dv = v - L.v
+    const c = Math.cos(L.tilt), s = Math.sin(L.tilt)
+    const x = du * c + dv * s, y = -du * s + dv * c
+    if ((x / L.ru) ** 2 + (y / L.rv) ** 2 <= 1) return true
+  }
+  return false
+}
+
 function computeHeights(f: MapField): Float32Array {
   const nx = GX + 1, nz = GZ + 1
   const heights = new Float32Array(nx * nz)
@@ -475,6 +495,8 @@ function computeHeights(f: MapField): Float32Array {
       const gulf = v >= 0.80
       const landWest = gulf ? inRing : pacLand
       if (u < 0 && !landWest) { heights[j * nx + i] = SEA_FLOOR; continue }
+      // Lakes in the western country: the land dips to the sea floor inside them.
+      if (u < 0 && inExtraLake(u, v)) { heights[j * nx + i] = SEA_FLOOR; continue }
       // Distance inland: the sampled value, plus (for west of the sheet) the distance past the edge,
       // so the plateau eases in smoothly across the sheet's west edge instead of stepping.
       const d = u < 0

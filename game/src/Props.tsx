@@ -306,6 +306,17 @@ function teepeeSpots() {
     if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 11)) continue
     out.push([x, rand() * Math.PI * 2, z])
   }
+  // Two more, just above and below the British Territory flag (which stands west of the lettering),
+  // clear of the words.
+  const R = britRibbon()
+  const fx = R.cx + R.nx * (R.half + 5), fz = R.cz + R.nz * (R.half + 5)
+  for (const s of [-1, 1]) {
+    const x = fx + R.dx * s * 14, z = fz + R.dz * s * 14
+    const [u, v] = toSheet(x, z)
+    if (!isLandAt(u, v)) continue
+    if (inBritRibbon(x, z, 16)) continue
+    out.push([x, rand() * Math.PI * 2, z])
+  }
   return out
 }
 

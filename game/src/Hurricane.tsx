@@ -50,18 +50,18 @@ export default function Hurricane() {
       <group ref={ref}>
         {geos.map((g, i) => (
           <mesh key={i} geometry={g} rotation={[0, (i / ARMS) * Math.PI * 2, 0]} renderOrder={3}>
-            <meshBasicMaterial color="#e9f0f4" transparent opacity={0.31} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+            <meshBasicMaterial color="#e9f0f4" transparent opacity={0.248} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
           </mesh>
         ))}
       </group>
       {/* The eye: a dark calm centre with a bright ring round it. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
         <circleGeometry args={[R0 * 0.55, 24]} />
-        <meshBasicMaterial color="#24506e" transparent opacity={0.375} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial color="#24506e" transparent opacity={0.30} depthWrite={false} toneMapped={false} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
         <ringGeometry args={[R0 * 0.55, R0 * 0.95, 24]} />
-        <meshBasicMaterial color="#f2f7fa" transparent opacity={0.35} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial color="#f2f7fa" transparent opacity={0.28} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
       </mesh>
     </group>
   )

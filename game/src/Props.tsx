@@ -274,7 +274,7 @@ function fortGeo() {
  *  "Spanish Territory" lettering. */
 function fortSpots() {
   const out: [number, number, number][] = []
-  const places: [number, number][] = [[-0.120, 0.805], [0.472, 0.884]]
+  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884]]
   for (const [u, v] of places) {
     if (!isLandAt(u, v)) continue
     const [x, z] = toWorld(u, v)

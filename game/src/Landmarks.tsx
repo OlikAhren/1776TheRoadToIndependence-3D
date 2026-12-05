@@ -308,10 +308,10 @@ export default function Landmarks() {
       {/* A small dock on Maryland's Atlantic shore, just below Delaware. */}
       <BoatDock u={0.628} v={0.520} />
       {/* A rum ship lying at anchor beside the dock. */}
-      <RumShip u={0.672} v={0.518} />
+      <RumShip u={0.682} v={0.518} />
       {/* A second dock and rum ship on Rhode Island's east shore. */}
       <BoatDock u={0.800} v={0.385} />
-      <RumShip u={0.818} v={0.383} />
+      <RumShip u={0.808} v={0.383} />
       {/* A Spanish flag beside the fort west of the hurricane. */}
       <SpanishFlag u={-0.140} v={0.845} />
       {/* A cattle pen west of North Carolina. */}

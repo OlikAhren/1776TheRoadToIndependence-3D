@@ -159,7 +159,7 @@ export default function Landmarks() {
   return (
     <group>
       {/* Corn below the teepee camp by the British Territory. */}
-      <CropField u={0.240} v={0.615} rows={4} cols={7} kind="corn" />
+      <CropField u={0.100} v={0.615} rows={4} cols={7} kind="corn" />
       {/* A lighthouse north-east of New Hampshire, with a boat and fish offshore. */}
       <Lighthouse u={0.735} v={0.330} />
       <FishingBoat u={0.780} v={0.345} />

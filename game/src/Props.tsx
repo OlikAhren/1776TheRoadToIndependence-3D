@@ -231,7 +231,7 @@ function longhornSpots() {
     // The first herd grazes just to the right of the western mountains; the rest along the
     // southern coast, well west of the "French Territory" lettering.
     const south = out.length >= 16
-    const u = south ? -0.56 + rand() * 0.30 : -0.46 + rand() * 0.18
+    const u = south ? -0.43 + rand() * 0.32 : -0.41 + rand() * 0.25
     const v = south ? 0.775 + rand() * 0.060 : 0.26 + rand() * 0.46
     if (!isLandAt(u, v)) continue
     if (inExtraLake(u, v)) continue

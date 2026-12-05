@@ -469,15 +469,19 @@ function computeHeights(f: MapField): Float32Array {
       // is Mexico itself, whose real coast (the ring) runs down to the bottom-left corner. The two
       // rules overlap in a band so the join is a coast, never a straight seam.
       const pacLand = pacD > 0
-      const landWest = (v < 1.02 && pacLand) || (v > 0.80 && inRing)
+      // South of the Gulf latitudes the western shore is Mexico's own Gulf coast (the ring); north
+      // of them it is the best-guess Pacific coast. One rule at a time, or the two overlap and the
+      // Gulf fills with land.
+      const gulf = v >= 0.80
+      const landWest = gulf ? inRing : pacLand
       if (u < 0 && !landWest) { heights[j * nx + i] = SEA_FLOOR; continue }
       // Distance inland: the sampled value, plus (for west of the sheet) the distance past the edge,
       // so the plateau eases in smoothly across the sheet's west edge instead of stepping.
       const d = u < 0
         ? Math.min(
             Math.max(sampleBilinear(f.inland, f.W, f.H, 0, v), 0) + -u * MAP_W + SHORE_EASE * 0.5,
-            v > 0.80 && inRing ? GULF_COAST_DIST(x, z) : Infinity,
-            !(v > 0.80 && inRing) && v < 1.02 ? Math.max(0, pacD) : Infinity,
+            gulf && inRing ? GULF_COAST_DIST(x, z) : Infinity,
+            !gulf && pacLand ? Math.max(0, pacD) : Infinity,
             v < 0 ? -v * MAP_D + SHORE_EASE * 0.5 : Infinity,
           )
         : sampleBilinear(f.inland, f.W, f.H, u, v)

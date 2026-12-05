@@ -45,7 +45,11 @@ def pacific_u(v):
 def land(u, v):
     ir = u < 0 and in_ring(u, v)
     pac = (u - pacific_u(v)) > 0
-    return (v < 0.88 and pac) or (v > 0.80 and ir)
+    # South of the Gulf latitudes Mexico's own coast bounds the land; north of them the Pacific
+    # coast does. One at a time, or the Gulf fills with land.
+    if v >= 0.80:
+        return ir
+    return pac
 
 
 W = int((U1 - U0) * SCALE_X)

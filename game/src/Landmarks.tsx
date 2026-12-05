@@ -19,7 +19,7 @@ const RED = '#9a2f2a'
 const METAL = '#3a3a42'
 
 /** A field of crops: rows of stalks, each a stem with a head. */
-function CropField({ u, v, rows, cols, kind }: { u: number; v: number; rows: number; cols: number; kind: 'corn' | 'tobacco' | 'cotton' }) {
+function CropField({ u, v, rows, cols, kind }: { u: number; v: number; rows: number; cols: number; kind: 'corn' | 'tobacco' | 'cotton' | 'indigo' }) {
   const items = useMemo(() => {
     const out: { x: number; z: number; h: number; yaw: number; r: number }[] = []
     const [cx, cz] = toWorld(u, v)
@@ -49,6 +49,13 @@ function CropField({ u, v, rows, cols, kind }: { u: number; v: number; rows: num
               <mesh position={[0, 0.9, 0]} castShadow><boxGeometry args={[0.22, 1.8, 0.22]} /><meshStandardMaterial color={DARK_GREEN} roughness={0.9} /></mesh>
               <mesh position={[0, 1.4, 0.35]} rotation={[0.6, 0, 0]}><planeGeometry args={[1.3, 0.8]} /><meshStandardMaterial color={GREEN} side={THREE.DoubleSide} roughness={0.9} /></mesh>
               <mesh position={[0, 1.1, -0.35]} rotation={[-0.6, 0, 0]}><planeGeometry args={[1.3, 0.8]} /><meshStandardMaterial color={DARK_GREEN} side={THREE.DoubleSide} roughness={0.9} /></mesh>
+            </>
+          )}
+          {kind === 'indigo' && (
+            <>
+              <mesh position={[0, 0.9, 0]} castShadow><boxGeometry args={[0.22, 1.8, 0.22]} /><meshStandardMaterial color={DARK_GREEN} roughness={0.9} /></mesh>
+              <mesh position={[0, 1.5, 0.28]} rotation={[0.5, 0, 0]}><planeGeometry args={[1.2, 0.7]} /><meshStandardMaterial color="#3f5f7a" side={THREE.DoubleSide} roughness={0.9} /></mesh>
+              <mesh position={[0, 1.2, -0.28]} rotation={[-0.5, 0, 0]}><planeGeometry args={[1.2, 0.7]} /><meshStandardMaterial color="#33506b" side={THREE.DoubleSide} roughness={0.9} /></mesh>
             </>
           )}
           {kind === 'cotton' && (
@@ -88,6 +95,35 @@ function Smoke({ x, y, z }: { x: number; y: number; z: number }) {
           <sphereGeometry args={[1.1, 7, 6]} />
           <meshBasicMaterial color="#cfc9bd" transparent opacity={0.3} depthWrite={false} />
         </mesh>
+      ))}
+    </group>
+  )
+}
+
+
+/** A small cattle pen: a low fence with a couple of beasts inside. */
+function CattlePen({ u, v }: { u: number; v: number }) {
+  const [x, z] = toWorld(u, v)
+  const y = heightAtXZ(x, z)
+  const posts: [number, number][] = []
+  const W = 9, D = 7
+  for (let i = 0; i <= 6; i++) {
+    const t = i / 6
+    posts.push([-W + 2 * W * t, -D], [-W + 2 * W * t, D], [-W, -D + 2 * D * t], [W, -D + 2 * D * t])
+  }
+  return (
+    <group position={[x, y, z]}>
+      {posts.map(([px, pz], i) => (
+        <mesh key={i} position={[px, 1.0, pz]} castShadow><boxGeometry args={[0.32, 2.0, 0.32]} /><meshStandardMaterial color={BROWN} roughness={0.95} /></mesh>
+      ))}
+      {[[-2.5, 1.2], [1.8, -1.4]].map(([px, pz], i) => (
+        <group key={i} position={[px, 0, pz]} rotation={[0, i * 1.2, 0]}>
+          <mesh position={[0, 1.2, 0]} castShadow><boxGeometry args={[3.2, 1.5, 1.4]} /><meshStandardMaterial color="#6b4a32" roughness={0.9} /></mesh>
+          <mesh position={[1.7, 1.6, 0]} castShadow><boxGeometry args={[1.0, 0.9, 0.9]} /><meshStandardMaterial color="#5c3f2b" roughness={0.9} /></mesh>
+          {[-1, 1].map((sd) => (
+            <mesh key={sd} position={[1.9, 2.2, sd * 0.45]} rotation={[0, 0, sd * 0.5]} castShadow><boxGeometry args={[0.9, 0.16, 0.16]} /><meshStandardMaterial color="#d9c9a8" roughness={0.9} /></mesh>
+          ))}
+        </group>
       ))}
     </group>
   )
@@ -146,6 +182,8 @@ function LoggingMill({ u, v }: { u: number; v: number }) {
     <group position={[x, y, z]}>
       <mesh position={[0, 2.2, 0]} castShadow receiveShadow><boxGeometry args={[9, 4.4, 7]} /><meshStandardMaterial color={BROWN} roughness={0.9} /></mesh>
       <mesh position={[0, 5.2, 0]} castShadow><boxGeometry args={[10, 1.8, 8]} /><meshStandardMaterial color={DARK} roughness={0.9} /></mesh>
+      <mesh position={[-3.2, 8.2, -1.6]} castShadow><cylinderGeometry args={[0.6, 0.8, 9, 8]} /><meshStandardMaterial color={BRICK} roughness={0.95} /></mesh>
+      <Smoke x={-3.2} y={12.8} z={-1.6} />
       <mesh position={[5.4, 2.2, 0]} rotation={[0, 0, 0]} castShadow><cylinderGeometry args={[2.4, 2.4, 0.7, 12]} /><meshStandardMaterial color={DARK} roughness={0.85} /></mesh>
       <mesh position={[5.4, 2.2, 0]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.25, 0.25, 4.4, 8]} /><meshStandardMaterial color={BROWN} roughness={0.9} /></mesh>
       {[-2.5, -0.8, 0.9].map((lz, i) => (
@@ -171,22 +209,6 @@ function IndustrialMill({ u, v, scale = 1 }: { u: number; v: number; scale?: num
   )
 }
 
-/** A cotton plantation: a big house with a columned front and the fields around it. */
-function Plantation({ u, v }: { u: number; v: number }) {
-  const [x, z] = toWorld(u, v)
-  const y = heightAtXZ(x, z)
-  return (
-    <group position={[x, y, z]}>
-      <mesh position={[0, 2.6, 0]} castShadow receiveShadow><boxGeometry args={[13, 5.2, 8]} /><meshStandardMaterial color={WHITE} roughness={0.9} /></mesh>
-      <mesh position={[0, 5.9, 0]} castShadow><boxGeometry args={[14, 1.4, 9]} /><meshStandardMaterial color={DARK} roughness={0.9} /></mesh>
-      <mesh position={[0, 3.2, 4.2]} castShadow><boxGeometry args={[14, 0.7, 0.7]} /><meshStandardMaterial color={WHITE} roughness={0.9} /></mesh>
-      {[-5, -2.5, 0, 2.5, 5].map((px, i) => (
-        <mesh key={i} position={[px, 1.6, 4.4]} castShadow><cylinderGeometry args={[0.35, 0.4, 3.2, 8]} /><meshStandardMaterial color={WHITE} roughness={0.9} /></mesh>
-      ))}
-    </group>
-  )
-}
-
 export default function Landmarks() {
   return (
     <group>
@@ -195,15 +217,17 @@ export default function Landmarks() {
       {/* A lighthouse north-east of New Hampshire, with a boat and fish offshore. */}
       <Lighthouse u={0.735} v={0.315} />
       <FishingBoat u={0.800} v={0.330} />
-      <FishingBoat u={0.700} v={0.450} />
+      <FishingBoat u={0.715} v={0.440} />
       {/* A sawmill in the north woods of New York. */}
       <LoggingMill u={0.575} v={0.355} />
       {/* An industrial mill in the west of Pennsylvania. */}
       <IndustrialMill u={0.425} v={0.455} scale={0.75} />
       {/* Tobacco in the south-west of Virginia. */}
-      <CropField u={0.450} v={0.600} rows={3} cols={5} kind="tobacco" />
-      {/* A cotton plantation in the south of Georgia. */}
-      <Plantation u={0.360} v={0.682} />
+      <CropField u={0.450} v={0.592} rows={3} cols={5} kind="tobacco" />
+      {/* A cattle pen west of North Carolina. */}
+      <CattlePen u={0.420} v={0.645} />
+      {/* Indigo in place of the old South Carolina house, a little to the left. */}
+      <CropField u={0.345} v={0.685} rows={3} cols={6} kind="indigo" />
       <CropField u={0.365} v={0.775} rows={3} cols={5} kind="cotton" />
     </group>
   )

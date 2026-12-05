@@ -431,7 +431,7 @@ export default function Landmarks() {
       {/* Georgia: cotton, moved down and to the right. */}
       <CropField u={0.395} v={0.792} rows={3} cols={5} kind="cotton" />
       {/* Rice in the flooded bottom of South Carolina. */}
-      <CropField u={0.445} v={0.736} rows={3} cols={5} kind="rice" />
+      <CropField u={0.445} v={0.724} rows={3} cols={5} kind="rice" />
       {/* A small tobacco plantation in the bottom-right of North Carolina. */}
       <CropField u={0.565} v={0.650} rows={2} cols={4} kind="tobacco" />
     </group>

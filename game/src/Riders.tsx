@@ -148,7 +148,7 @@ export default function Riders({ orders: _orders }: { orders?: RiderOrder[] }) {
     const dummy = new THREE.Object3D()
     const matrices: THREE.Matrix4[] = []
     const cs = carriageSpot()
-    dummy.position.set(cs.x, heightAt(...(toSheet(cs.x, cs.z) as [number, number])), cs.z); dummy.rotation.set(0, cs.yaw, 0); dummy.scale.setScalar(RIDER_SCALE * 1.0) // the carriage and pair read 25% bigger; dummy.updateMatrix()
+    dummy.position.set(cs.x, heightAt(...(toSheet(cs.x, cs.z) as [number, number])), cs.z); dummy.rotation.set(0, cs.yaw, 0); dummy.scale.setScalar(RIDER_SCALE * 1.0); dummy.updateMatrix() // the carriage and pair read 25% bigger
     const carriageM = dummy.matrix.clone()
     for (const c of COLONIES) {
       for (const [u, v] of pickPoints(c.name, RIDER_COUNTS[c.name] ?? 0, rand)) {

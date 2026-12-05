@@ -7,6 +7,9 @@ import { useMemo } from 'react'
 import { inBritRibbon } from './britRibbon'
 import { toWorld, heightAt, isLandAt, inlandAt, distanceToPolyline, colonyIndexAt, mulberry32, BEACH_W, pacificU, MAP_W, inExtraLake } from './terrain'
 import { COLONIES, RIDGE } from './mapGeometry'
+
+/** Colonies whose trees are thinned by half. */
+const THINNED_COLONIES = new Set(['Georgia', 'North Carolina', 'South Carolina', 'Virginia', 'Pennsylvania'])
 import { getLayout } from './labelLayout'
 import { colonyLabelAspect } from './MapLabels'
 import { territoryWords, clearOfTerritory } from './territory'
@@ -111,6 +114,13 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
       { const [bx, bz] = toWorld(u, v); if (inBritRibbon(bx, bz)) continue } // keep the BRITISH TERRITORY lettering clear
       if (inlandAt(u, v) < BEACH_W + 2) continue // not on the beach / cliff lip
       const colony = colonyIndexAt(u, v) >= 0
+      // Half the trees go from these five colonies: Georgia, North and South Carolina, Virginia
+      // and Pennsylvania are thinned out.
+      if (colony) {
+        const ci = colonyIndexAt(u, v)
+        const name = COLONIES[ci]?.name
+        if (THINNED_COLONIES.has(name) && rand() < 0.5) continue
+      }
       const nearRidge = distanceToPolyline(u, v, RIDGE) < RIDGE_BAND
       let zone: 'ridge' | 'west' | 'far' | 'south' | 'colony'
       if (nearRidge) zone = 'ridge'

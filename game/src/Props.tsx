@@ -133,6 +133,7 @@ function shipGeo(navy: boolean) {
 // Natives and buffalo mill about the "British Territory" strip (britRibbon.ts, the same strip the label, forest and
 // peaks use, so the forest clearance matches) and a few are scattered across the far west. None stand inside a colony.
 const N_STRIP = 16, B_STRIP = 12, N_FAR = 7, B_FAR = 6
+const N_MIDDLE = 20 // people scattered through the middle of the map, with the buffalo and cattle
 const B_MIDDLE = 12 // buffalo scattered evenly through the middle of the map, further west
 function frontierSpots() {
   const rand = mulberry32(1776)
@@ -174,6 +175,18 @@ function frontierSpots() {
     if (inBritRibbon(x, z, 6) || !okAt(x, z, 26)) continue
     if (heightAtXZ(x, z) < 0.5) continue
     if (bf < B_FAR && (nf >= N_FAR || rand() < 0.4)) { put(buffalo, x, z); bf++ } else if (nf < N_FAR) { put(natives, x, z); nf++ }
+  }
+  // People scattered through the middle of the map, among the buffalo and the cattle.
+  let nm = 0
+  for (let k = 0; k < 60000 && nm < N_MIDDLE; k++) {
+    const u = -0.22 + rand() * 0.44, v = 0.22 + rand() * 0.46
+    if (!isLandAt(u, v)) continue
+    if (inExtraLake(u, v)) continue
+    if (inlandAt(u, v) < 6) continue
+    if (colonyIndexAt(u, v) >= 0) continue
+    const [x, z] = toWorld(u, v)
+    if (!okAt(x, z, 9)) continue
+    put(natives, x, z); nm++
   }
   // The other half of the herd: scattered evenly through the middle of the map, further west,
   // between the colonies and the western range.

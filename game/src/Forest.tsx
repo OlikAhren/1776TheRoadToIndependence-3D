@@ -8,19 +8,19 @@ import { inBritRibbon } from './britRibbon'
 import { toWorld, heightAt, isLandAt, inlandAt, distanceToPolyline, colonyIndexAt, mulberry32, BEACH_W, pacificU, MAP_W, inExtraLake } from './terrain'
 import { COLONIES, RIDGE } from './mapGeometry'
 
-/** Colonies whose trees are thinned by half. */
-const THINNED_COLONIES = new Set(['Georgia', 'North Carolina', 'South Carolina', 'Virginia', 'Pennsylvania'])
+/** No trees grow inside the colony outlines: the colonies must stay legible. */
 import { getLayout } from './labelLayout'
 import { colonyLabelAspect } from './MapLabels'
 import { territoryWords, clearOfTerritory } from './territory'
 
 /** Total trees, and the share of each zone. */
 export const TREE_COUNT = 1650
-const RIDGE_SHARE = 0.32 // dense band along the Appalachians (within RIDGE_BAND of the crest, sheet units)
-const WEST_SHARE = 0.23 // broad scatter over British territory, on the sheet
-const FAR_SHARE = 0.30 // far west: the land beyond the sheet's west edge (u < 0)
-const SOUTH_SHARE = 0.12 // the southern coast by the Gulf of Mexico (the guessed coastline)
-// the remaining ~1.5% are sparse trees inside the colonies (about 10% of the old share)
+// Shares of the whole forest. There is no colony share: the colonies carry no trees, and their
+// old share is spread over the remaining zones so the total count is unchanged.
+const RIDGE_SHARE = 0.330 // dense band along the Appalachians (within RIDGE_BAND of the crest, sheet units)
+const WEST_SHARE = 0.237 // broad scatter over British territory, on the sheet
+const FAR_SHARE = 0.309 // far west: the land beyond the sheet's west edge (u < 0)
+const SOUTH_SHARE = 0.124 // the southern coast by the Gulf of Mexico (the guessed coastline)
 const TREE_SCALE = 2 // trees are twice their former size
 const RIDGE_BAND = 0.03
 
@@ -92,9 +92,10 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
     // ...and the big "French Territory" / "Spanish Territory" lettering is just as clear.
     const territory = territoryWords()
     const capitals = COLONIES.map((c) => toWorld(c.capital.u, c.capital.v))
-    const quota = { ridge: Math.round(count * RIDGE_SHARE), west: Math.round(count * WEST_SHARE), far: Math.round(count * FAR_SHARE), south: Math.round(count * SOUTH_SHARE), colony: 0 }
-    quota.colony = count - quota.ridge - quota.west - quota.far - quota.south
-    const got = { ridge: 0, west: 0, far: 0, south: 0, colony: 0 }
+    // No colony zone: trees inside the colony outlines are skipped entirely, so the other
+    // zones keep their own shares and the rest of the map is left exactly as it was.
+    const quota = { ridge: Math.round(count * RIDGE_SHARE), west: Math.round(count * WEST_SHARE), far: Math.round(count * FAR_SHARE), south: Math.round(count * SOUTH_SHARE) }
+    const got = { ridge: 0, west: 0, far: 0, south: 0 }
 
     let tries = 0
     while (matrices.length < count && tries < count * 400) {
@@ -113,19 +114,11 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
       if (u > 1 || (u < 0 && v > 0.8)) continue
       { const [bx, bz] = toWorld(u, v); if (inBritRibbon(bx, bz)) continue } // keep the BRITISH TERRITORY lettering clear
       if (inlandAt(u, v) < BEACH_W + 2) continue // not on the beach / cliff lip
-      const colony = colonyIndexAt(u, v) >= 0
-      // Half the trees go from these five colonies: Georgia, North and South Carolina, Virginia
-      // and Pennsylvania are thinned out.
-      if (colony) {
-        const ci = colonyIndexAt(u, v)
-        const name = COLONIES[ci]?.name
-        const cut = name === 'North Carolina' || name === 'Pennsylvania' || name === 'Virginia' ? 0.72 : 0.5
-        if (THINNED_COLONIES.has(name) && rand() < cut) continue
-      }
+      // No trees anywhere inside a colony outline: the colonies stay clear.
+      if (colonyIndexAt(u, v) >= 0) continue
       const nearRidge = distanceToPolyline(u, v, RIDGE) < RIDGE_BAND
-      let zone: 'ridge' | 'west' | 'far' | 'south' | 'colony'
+      let zone: 'ridge' | 'west' | 'far' | 'south'
       if (nearRidge) zone = 'ridge'
-      else if (colony) zone = 'colony'
       // The southern coast along the Gulf of Mexico: a hand-guessed coastline that was bare.
       else if (u >= 0 && u < 0.36 && v > 0.78) zone = 'south'
       else zone = u < 0 ? 'far' : 'west'

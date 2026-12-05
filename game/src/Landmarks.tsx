@@ -390,7 +390,7 @@ export default function Landmarks() {
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
       <SpanishFlag u={-0.322} v={0.861} />
       {/* A little church at the bottom-left of Pennsylvania. */}
-      <Church u={0.400} v={0.497} />
+      <Church u={0.462} v={0.450} />
       {/* A cattle pen west of North Carolina. */}
       <CattlePen u={0.385} v={0.638} />
       {/* Indigo in place of the old South Carolina house, a little to the left. */}

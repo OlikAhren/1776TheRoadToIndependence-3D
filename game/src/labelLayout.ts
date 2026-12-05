@@ -30,7 +30,7 @@ const LABEL_OVERRIDE: Record<string, { u: number; v: number; width: number }> = 
   Delaware: { u: 0.617, v: 0.496, width: 15 },
   Maryland: { u: 0.535, v: 0.511, width: 28 },
   Virginia: { u: 0.471, v: 0.565, width: 48 },
-  'North Carolina': { u: 0.485, v: 0.635, width: 48 },
+  'North Carolina': { u: 0.508, v: 0.635, width: 48 },
   Georgia: { u: 0.295, v: 0.748, width: 41 },
   'South Carolina': { u: 0.44, v: 0.705, width: 40 },
   'New York': { u: 0.53, v: 0.4055, width: 28 },

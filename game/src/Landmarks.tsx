@@ -125,6 +125,32 @@ function CattlePen({ u, v }: { u: number; v: number }) {
           ))}
         </group>
       ))}
+      {[[-0.5, 2.4], [2.6, 1.6]].map(([px, pz], i) => (
+        <group key={'s' + i} position={[px, 0, pz]} rotation={[0, i * 2.1 + 0.6, 0]}>
+          <mesh position={[0, 0.85, 0]} castShadow><boxGeometry args={[1.7, 1.1, 0.9]} /><meshStandardMaterial color="#efe7d6" roughness={0.95} /></mesh>
+          <mesh position={[0.95, 1.05, 0]} castShadow><boxGeometry args={[0.6, 0.6, 0.55]} /><meshStandardMaterial color="#3a3a42" roughness={0.95} /></mesh>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+
+/** A tiny boat dock on the shore, with planks on posts reaching into the water. */
+function BoatDock({ u, v }: { u: number; v: number }) {
+  const [x, z] = toWorld(u, v)
+  const y = heightAtXZ(x, z)
+  const dir = 1
+  return (
+    <group position={[x, y, z]} rotation={[0, Math.PI / 2, 0]}>
+      <mesh position={[0, 1.1, 5.5 * dir]} castShadow><boxGeometry args={[3.2, 0.35, 11]} /><meshStandardMaterial color={BROWN} roughness={0.95} /></mesh>
+      {[-4.5, -1.5, 1.5, 4.5, 7.5].map((pz, i) => (
+        <group key={i}>
+          <mesh position={[-1.3, 0.3, pz * dir]} castShadow><cylinderGeometry args={[0.22, 0.26, 3.2, 6]} /><meshStandardMaterial color={DARK} roughness={0.95} /></mesh>
+          <mesh position={[1.3, 0.3, pz * dir]} castShadow><cylinderGeometry args={[0.22, 0.26, 3.2, 6]} /><meshStandardMaterial color={DARK} roughness={0.95} /></mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0.7, 9.5 * dir]}><boxGeometry args={[1.6, 0.3, 0.4]} /><meshStandardMaterial color={BROWN} roughness={0.9} /></mesh>
     </group>
   )
 }
@@ -218,14 +244,17 @@ export default function Landmarks() {
       <Lighthouse u={0.735} v={0.315} />
       <FishingBoat u={0.800} v={0.330} />
       <FishingBoat u={0.715} v={0.440} />
+      <FishingBoat u={0.762} v={0.420} />
       {/* A sawmill in the north woods of New York. */}
       <LoggingMill u={0.575} v={0.355} />
       {/* An industrial mill in the west of Pennsylvania. */}
       <IndustrialMill u={0.425} v={0.455} scale={0.75} />
       {/* Tobacco in the south-west of Virginia. */}
       <CropField u={0.450} v={0.592} rows={3} cols={5} kind="tobacco" />
+      {/* A small dock on Maryland's Atlantic shore, just below Delaware. */}
+      <BoatDock u={0.628} v={0.520} />
       {/* A cattle pen west of North Carolina. */}
-      <CattlePen u={0.420} v={0.645} />
+      <CattlePen u={0.405} v={0.652} />
       {/* Indigo in place of the old South Carolina house, a little to the left. */}
       <CropField u={0.345} v={0.685} rows={3} cols={6} kind="indigo" />
       <CropField u={0.365} v={0.775} rows={3} cols={5} kind="cotton" />

@@ -136,6 +136,8 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
       if (tooClose) continue
       if (nameBoxes.some((l) => Math.abs(wx - l.x) < l.width / 2 + 2 && Math.abs(wz - l.z) < l.height / 2 + 2)) continue
       if (!clearOfTerritory(wx, wz, territory, 5)) continue
+      // No trees inside North Carolina's livestock pen.
+      if (Math.abs(u - 0.385) < 0.020 && Math.abs(v - 0.638) < 0.012) continue
       // No trees in the middle of Georgia's cotton fields.
       if (Math.abs(u - 0.365) < 0.030 && Math.abs(v - 0.775) < 0.014) continue
       // No tree growing right beside the horse and buggy in Pennsylvania.

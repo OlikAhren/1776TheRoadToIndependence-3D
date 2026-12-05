@@ -283,6 +283,42 @@ function fortSpots() {
   return out
 }
 
+
+// ---------- Mounted Indians ----------
+// A rider on a horse, for the patrols out in the middle of the map.
+const MOUNT_MATS = [std('#6b4a2c'), std('#8a5a3c'), std('#c8a27a'), std('#3a2a22')]
+function mountGeo() {
+  const parts: Part[] = []; const add = mk(parts)
+  add(new THREE.BoxGeometry(3.6, 1.2, 1.3), 0, [0, 1.4, 0])          // horse body
+  add(new THREE.BoxGeometry(1.1, 0.9, 0.8), 0, [2.0, 1.8, 0])         // horse head
+  add(new THREE.BoxGeometry(0.5, 0.8, 0.5), 2, [0.2, 2.5, 0])         // rider
+  add(new THREE.SphereGeometry(0.26, 7, 6), 2, [0.2, 3.1, 0])        // rider head
+  add(new THREE.CylinderGeometry(0.34, 0.38, 0.22, 8), 3, [0.2, 3.35, 0]) // hat
+  for (const [x, z] of [[1.2, 0.5], [1.2, -0.5], [-1.2, 0.5], [-1.2, -0.5]] as [number, number][]) {
+    add(new THREE.BoxGeometry(0.26, 1.3, 0.26), 3, [x, 0.65, z])       // legs
+  }
+  add(new THREE.BoxGeometry(1.2, 0.2, 1.0), 1, [0.2, 2.05, 0])      // saddle
+  return mergePerMaterial(parts, MOUNT_MATS.length)
+}
+
+/** Mounted patrols, scattered through the middle of the map among the buffalo and cattle. */
+function mountSpots() {
+  const rand = mulberry32(6060)
+  const out: [number, number, number][] = []
+  const want = 20
+  for (let k = 0; k < 60000 && out.length < want; k++) {
+    const u = -0.22 + rand() * 0.44, v = 0.22 + rand() * 0.46
+    if (!isLandAt(u, v)) continue
+    if (inExtraLake(u, v)) continue
+    if (inlandAt(u, v) < 6) continue
+    if (colonyIndexAt(u, v) >= 0) continue
+    const [x, z] = toWorld(u, v)
+    if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 12)) continue
+    out.push([x, rand() * Math.PI * 2, z])
+  }
+  return out
+}
+
 // ---------- Soldiers ----------
 // A foot soldier: coat, hat, boots and a musket. Spanish troops wear dark red, French blue.
 const SOLDIER_MATS = [std('#6b1f24'), std('#2f4f86'), std('#c8a27a'), std('#2a2a2e'), std('#b9b2a2')]
@@ -396,6 +432,7 @@ export default function Props() {
       gatGeo: gatorGeo(), gatAnchors: gatorSpots(),
       longhornGeo: longhornGeo(), longhornAnchors: longhornSpots(),
       soldierGeo: soldierGeo(), soldierAnchors: soldierSpots(),
+      mountGeo: mountGeo(), mountAnchors: mountSpots(),
       fortGeo: fortGeo(), fortAnchors: fortSpots(),
       teepeeGeo: teepeeGeo(), teepeeAnchors: teepeeSpots(),
     }
@@ -404,6 +441,7 @@ export default function Props() {
   const navyRefs = useRef<(THREE.InstancedMesh | null)[]>([]), merRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const natRefs = useRef<(THREE.InstancedMesh | null)[]>([]), bufRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const solRefs = useRef<(THREE.InstancedMesh | null)[]>([]), frRefs = useRef<(THREE.InstancedMesh | null)[]>([])
+  const mountRefs = useRef<(THREE.InstancedMesh | null)[]>([]), cowRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const gatRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const tmp = useMemo(() => ({ o: new THREE.Object3D() }), [])
   const W = 0.045 // drift angular speed: one slow lap takes ~2.3 minutes
@@ -451,6 +489,9 @@ export default function Props() {
     // The foot soldiers patrol: Spanish in Florida and on the far southern coast, French west of
     // the "French Territory" lettering.
     wander(solRefs.current, data.soldierAnchors.spanish, 1.0, WALK * 0.55, 3.5)
+    // The cattle amble, and the mounted riders patrol.
+    wander(cowRefs.current, data.longhornAnchors, 1.4, WALK * 0.4, 3.0)
+    wander(mountRefs.current, data.mountAnchors, 1.0, WALK * 0.8, 4.5)
     wander(frRefs.current, data.soldierAnchors.french, 1.0, WALK * 0.55, 3.5)
     // The alligators crawl much more slowly than the buffalo walk.
     wander(gatRefs.current, data.gatAnchors, 1.1, 0.045, 2.2)
@@ -463,9 +504,8 @@ export default function Props() {
       {useInstances(data.fortGeo, FORT_MATS, data.fortAnchors.map(([x, yaw, z]) => {
         const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.2, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(0.44); d.updateMatrix(); return d.matrix.clone()
       }))}
-      {useInstances(data.longhornGeo, LONGHORN_MATS, data.longhornAnchors.map(([x, yaw, z]) => {
-        const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.1, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(1.4); d.updateMatrix(); return d.matrix.clone()
-      }))}
+      {data.longhornGeo.map((g, m) => <instancedMesh key={'cow' + m} ref={(r) => { cowRefs.current[m] = r }} args={[g, LONGHORN_MATS[m], data.longhornAnchors.length]} castShadow frustumCulled={false} />)}
+      {data.mountGeo.map((g, m) => <instancedMesh key={'mt' + m} ref={(r) => { mountRefs.current[m] = r }} args={[g, MOUNT_MATS[m], data.mountAnchors.length]} castShadow frustumCulled={false} />)}
       {useInstances(data.teepeeGeo, TEEPEE_MATS, data.teepeeAnchors.map(([x, yaw, z]) => {
         const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.1, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(1.2); d.updateMatrix(); return d.matrix.clone()
       }))}

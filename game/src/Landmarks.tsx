@@ -83,7 +83,7 @@ function Smoke({ x, y, z }: { x: number; y: number; z: number }) {
       child.position.set(Math.sin(age * 4 + i) * age * 3.5, age * 11, Math.cos(age * 3 + i) * age * 2)
       const m = child as THREE.Mesh
       const mat = m.material as THREE.MeshBasicMaterial
-      mat.opacity = 0.34 * (1 - age)
+      mat.opacity = 0.17 * (1 - age)
       const sc = 1 + age * 2.6
       m.scale.setScalar(sc)
     })
@@ -93,7 +93,7 @@ function Smoke({ x, y, z }: { x: number; y: number; z: number }) {
       {puffs.map((i) => (
         <mesh key={i}>
           <sphereGeometry args={[1.1, 7, 6]} />
-          <meshBasicMaterial color="#cfc9bd" transparent opacity={0.3} depthWrite={false} />
+          <meshBasicMaterial color="#cfc9bd" transparent opacity={0.15} depthWrite={false} />
         </mesh>
       ))}
     </group>
@@ -131,7 +131,7 @@ function CattlePen({ u, v }: { u: number; v: number }) {
           <mesh position={[0.95, 1.05, 0]} castShadow><boxGeometry args={[0.6, 0.6, 0.55]} /><meshStandardMaterial color="#3a3a42" roughness={0.95} /></mesh>
         </group>
       ))}
-      {[[-1.2, -2.2], [3.2, -2.4]].map(([px, pz], i) => (
+      {[[-1.2, -2.2], [3.2, -2.4], [-2.6, 1.0], [1.2, 2.6]].map(([px, pz], i) => (
         <group key={'ch' + i} position={[px, 0, pz]} rotation={[0, i * 2.4, 0]}>
           <mesh position={[0, 0.65, 0]} castShadow><boxGeometry args={[1.1, 0.9, 0.8]} /><meshStandardMaterial color="#f3efe4" roughness={0.95} /></mesh>
           <mesh position={[0.55, 1.0, 0]} castShadow><sphereGeometry args={[0.3, 7, 6]} /><meshStandardMaterial color="#f3efe4" roughness={0.95} /></mesh>

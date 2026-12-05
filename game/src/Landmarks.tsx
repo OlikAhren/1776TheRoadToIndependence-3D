@@ -4,7 +4,7 @@
 // mill in "the upper part of New York" and it lands where New York is on the map.
 import * as THREE from 'three'
 import { useMemo } from 'react'
-import { heightAtXZ, toWorld, isLandAt, WATER_Y } from './terrain'
+import { heightAtXZ, toWorld, WATER_Y } from './terrain'
 
 const GREEN = '#6f9a3f'
 const GOLD = '#c9a53a'
@@ -125,11 +125,11 @@ function LoggingMill({ u, v }: { u: number; v: number }) {
 }
 
 /** An industrial mill: a brick works with a tall chimney. */
-function IndustrialMill({ u, v }: { u: number; v: number }) {
+function IndustrialMill({ u, v, scale = 1 }: { u: number; v: number; scale?: number }) {
   const [x, z] = toWorld(u, v)
   const y = heightAtXZ(x, z)
   return (
-    <group position={[x, y, z]}>
+    <group position={[x, y, z]} scale={scale}>
       <mesh position={[0, 4.5, 0]} castShadow receiveShadow><boxGeometry args={[11, 9, 8]} /><meshStandardMaterial color={BRICK} roughness={0.9} /></mesh>
       <mesh position={[0, 9.6, 0]} castShadow><boxGeometry args={[11.8, 1.2, 8.8]} /><meshStandardMaterial color={DARK} roughness={0.9} /></mesh>
       <mesh position={[-4, 13, -2]} castShadow><cylinderGeometry args={[1.0, 1.4, 17, 10]} /><meshStandardMaterial color={BRICK} roughness={0.95} /></mesh>
@@ -156,29 +156,22 @@ function Plantation({ u, v }: { u: number; v: number }) {
 }
 
 export default function Landmarks() {
-  // The fishing boat wants water; walk east from the lighthouse until the map runs out of land.
-  const boat = useMemo(() => {
-    for (let u = 0.74; u < 0.95; u += 0.005) {
-      if (!isLandAt(u, 0.315)) return [u, 0.315] as [number, number]
-    }
-    return [0.78, 0.315] as [number, number]
-  }, [])
   return (
     <group>
       {/* Corn below the teepee camp by the British Territory. */}
       <CropField u={0.240} v={0.615} rows={4} cols={7} kind="corn" />
       {/* A lighthouse north-east of New Hampshire, with a boat and fish offshore. */}
-      <Lighthouse u={0.720} v={0.330} />
-      <FishingBoat u={boat[0]} v={boat[1]} />
+      <Lighthouse u={0.735} v={0.330} />
+      <FishingBoat u={0.780} v={0.345} />
       {/* A sawmill in the north woods of New York. */}
-      <LoggingMill u={0.600} v={0.380} />
+      <LoggingMill u={0.575} v={0.355} />
       {/* An industrial mill in the west of Pennsylvania. */}
-      <IndustrialMill u={0.440} v={0.470} />
+      <IndustrialMill u={0.425} v={0.455} scale={0.75} />
       {/* Tobacco in the south-west of Virginia. */}
-      <CropField u={0.420} v={0.552} rows={3} cols={5} kind="tobacco" />
+      <CropField u={0.450} v={0.600} rows={3} cols={5} kind="tobacco" />
       {/* A cotton plantation in the south of Georgia. */}
       <Plantation u={0.360} v={0.682} />
-      <CropField u={0.325} v={0.690} rows={3} cols={5} kind="cotton" />
+      <CropField u={0.350} v={0.790} rows={3} cols={5} kind="cotton" />
     </group>
   )
 }

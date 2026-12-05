@@ -200,7 +200,7 @@ function CattlePen({ u, v }: { u: number; v: number }) {
       {posts.map(([px, pz], i) => (
         <mesh key={i} position={[px, 1.0, pz]} castShadow><boxGeometry args={[0.32, 2.0, 0.32]} /><meshStandardMaterial color={BROWN} roughness={0.95} /></mesh>
       ))}
-      {[[-2.5, 1.2], [1.8, -1.4]].map(([px, pz], i) => (
+      {[[-5.4, 2.4], [4.6, -2.6], [-1.2, -3.9], [6.2, 2.2]].map(([px, pz], i) => (
         <group key={i} position={[px, 0, pz]} rotation={[0, i * 1.2, 0]}>
           <mesh position={[0, 1.2, 0]} castShadow><boxGeometry args={[3.2, 1.5, 1.4]} /><meshStandardMaterial color="#6b4a32" roughness={0.9} /></mesh>
           <mesh position={[1.7, 1.6, 0]} castShadow><boxGeometry args={[1.0, 0.9, 0.9]} /><meshStandardMaterial color="#5c3f2b" roughness={0.9} /></mesh>
@@ -209,13 +209,13 @@ function CattlePen({ u, v }: { u: number; v: number }) {
           ))}
         </group>
       ))}
-      {[[-0.5, 2.4], [2.6, 1.6], [-2.8, -1.2], [1.4, -2.2], [3.4, -0.6], [-1.6, 0.4]].map(([px, pz], i) => (
+      {[[-4.0, -0.6], [-0.5, 2.4], [2.6, 1.6], [-2.8, -1.2], [1.4, -2.2], [3.4, -0.6], [-1.6, 0.4], [5.8, -0.8]].map(([px, pz], i) => (
         <group key={'s' + i} position={[px, 0, pz]} rotation={[0, i * 2.1 + 0.6, 0]}>
           <mesh position={[0, 0.85, 0]} castShadow><boxGeometry args={[1.7, 1.1, 0.9]} /><meshStandardMaterial color="#efe7d6" roughness={0.95} /></mesh>
           <mesh position={[0.95, 1.05, 0]} castShadow><boxGeometry args={[0.6, 0.6, 0.55]} /><meshStandardMaterial color="#3a3a42" roughness={0.95} /></mesh>
         </group>
       ))}
-      {[[-1.2, -2.2], [3.2, -2.4], [-2.6, 1.0], [1.2, 2.6]].map(([px, pz], i) => (
+      {[[-1.2, -2.2], [3.2, -2.4], [-2.6, 1.0], [1.2, 2.6], [-6.6, -1.4], [0.2, -1.0], [4.8, 1.0], [-3.4, 3.4]].map(([px, pz], i) => (
         <group key={'ch' + i} position={[px, 0, pz]} rotation={[0, i * 2.4, 0]}>
           <mesh position={[0, 0.65, 0]} castShadow><boxGeometry args={[1.1, 0.9, 0.8]} /><meshStandardMaterial color="#f3efe4" roughness={0.95} /></mesh>
           <mesh position={[0.55, 1.0, 0]} castShadow><sphereGeometry args={[0.3, 7, 6]} /><meshStandardMaterial color="#f3efe4" roughness={0.95} /></mesh>
@@ -243,6 +243,25 @@ function RumShip({ u, v }: { u: number; v: number }) {
       <mesh position={[1.6, 5.6, 0]} castShadow><boxGeometry args={[7.0, 4.6, 0.25]} /><meshStandardMaterial color="#efe4c8" roughness={0.95} /></mesh>
       <mesh position={[-4.2, 8.0, 0]} castShadow><cylinderGeometry args={[0.08, 0.08, 2.4, 6]} /><meshStandardMaterial color="#3a2a22" roughness={0.9} /></mesh>
       <mesh position={[1.6, 8.4, 0]} castShadow><cylinderGeometry args={[0.08, 0.08, 2.4, 6]} /><meshStandardMaterial color="#3a2a22" roughness={0.9} /></mesh>
+    </group>
+  )
+}
+
+
+/** A small blue fishing boat lying at anchor: stationary, with a blue hull and a red-brown deck. */
+function BlueBoat({ u, v }: { u: number; v: number }) {
+  const [x, z] = toWorld(u, v)
+  return (
+    <group position={[x, WATER_Y + 0.2, z]} rotation={[0, 1.35, 0]}>
+      <mesh position={[0, 0.8, 0]} castShadow><boxGeometry args={[8.5, 1.9, 2.9]} /><meshStandardMaterial color="#2f5f8f" roughness={0.85} /></mesh>
+      <mesh position={[0, 1.9, 0]} castShadow><boxGeometry args={[7.2, 0.4, 2.5]} /><meshStandardMaterial color="#7a4a2c" roughness={0.9} /></mesh>
+      <mesh position={[3.2, 1.4, 0]} castShadow><boxGeometry args={[1.9, 1.9, 1.7]} /><meshStandardMaterial color="#d9d2c0" roughness={0.9} /></mesh>
+      <mesh position={[-2.6, 3.0, 0]} castShadow><cylinderGeometry args={[0.2, 0.26, 6.2, 8]} /><meshStandardMaterial color="#3a2a22" roughness={0.9} /></mesh>
+      <mesh position={[0.6, 3.4, 0]} castShadow><cylinderGeometry args={[0.18, 0.24, 7.0, 8]} /><meshStandardMaterial color="#3a2a22" roughness={0.9} /></mesh>
+      <mesh position={[-2.6, 4.6, 0]} castShadow><boxGeometry args={[4.6, 3.2, 0.22]} /><meshStandardMaterial color="#efe4c8" roughness={0.95} /></mesh>
+      <mesh position={[0.6, 5.2, 0]} castShadow><boxGeometry args={[5.0, 3.4, 0.22]} /><meshStandardMaterial color="#efe4c8" roughness={0.95} /></mesh>
+      <mesh position={[-2.6, 6.6, 0]} castShadow><cylinderGeometry args={[0.07, 0.07, 1.8, 6]} /><meshStandardMaterial color="#3a2a22" roughness={0.9} /></mesh>
+      <mesh position={[0.6, 7.3, 0]} castShadow><cylinderGeometry args={[0.07, 0.07, 1.8, 6]} /><meshStandardMaterial color="#3a2a22" roughness={0.9} /></mesh>
     </group>
   )
 }
@@ -389,6 +408,9 @@ export default function Landmarks() {
       <IndustrialMill u={0.425} v={0.455} scale={0.75} />
       {/* Tobacco in the south-west of Virginia. */}
       <CropField u={0.450} v={0.592} rows={3} cols={5} kind="tobacco" />
+      {/* A new dock on the North Carolina coast, with a blue boat anchored just to its right. */}
+      <BoatDock u={0.646} v={0.636} />
+      <BlueBoat u={0.672} v={0.636} />
       {/* A small dock on Maryland's Atlantic shore, just below Delaware. */}
       <BoatDock u={0.628} v={0.520} />
       {/* A rum ship lying at anchor beside the dock. */}
@@ -411,7 +433,7 @@ export default function Landmarks() {
       {/* Rice in the flooded bottom of South Carolina. */}
       <CropField u={0.445} v={0.736} rows={3} cols={5} kind="rice" />
       {/* A small tobacco plantation in the bottom-right of North Carolina. */}
-      <CropField u={0.605} v={0.650} rows={2} cols={4} kind="tobacco" />
+      <CropField u={0.575} v={0.650} rows={2} cols={4} kind="tobacco" />
     </group>
   )
 }

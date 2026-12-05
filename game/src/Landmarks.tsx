@@ -312,8 +312,8 @@ export default function Landmarks() {
       {/* A second dock and rum ship on Rhode Island's east shore. */}
       <BoatDock u={0.800} v={0.385} />
       <RumShip u={0.828} v={0.383} />
-      {/* A Spanish flag beside the fort west of the hurricane. */}
-      <SpanishFlag u={-0.140} v={0.845} />
+      {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
+      <SpanishFlag u={-0.505} v={0.872} />
       {/* A cattle pen west of North Carolina. */}
       <CattlePen u={0.385} v={0.638} />
       {/* Indigo in place of the old South Carolina house, a little to the left. */}

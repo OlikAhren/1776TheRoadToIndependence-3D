@@ -103,6 +103,23 @@ function state() {
   const traced = readJson(P.colonies, { crop: [0, 0, 850, 1990], colonies: [] })
   const overrides = readJson(P.overrides, {})
   const palette = readJson(P.palette, null)
+  // The western closing edge of the Gulf coast ring: the editor loads it as editable points.
+  let westCoast = []
+  try {
+    const geo = fs.readFileSync(P.geometry, 'utf8')
+    const m = geo.match(/export const GULF_WEST_RING[^=]*=\s*\[([\s\S]*?)\]\s*\n/)
+    if (m) {
+      const body = m[1]
+      const at = body.indexOf('[-1.34353,1.01432]')
+      if (at >= 0) {
+        const tail = body.slice(at + '[-1.34353,1.01432]'.length)
+        westCoast = (tail.match(/\[[-\d.]+,[-\d.]+\]/g) || [])
+          .map((s) => s.slice(1, -1).split(',').map(Number))
+          .filter((p) => p.length === 2 && !Number.isNaN(p[0]))
+          .filter((p) => !(p[0] === 0 && p[1] === 0))
+      }
+    }
+  } catch (e) { /* the editor can still run without it */ }
   return {
     crop: traced.crop || [0, 0, 850, 1990],
     colonies: (traced.colonies || []).map((c) => ({
@@ -112,6 +129,7 @@ function state() {
     })),
     palette,
     overrides,
+    westCoast,
     mapExists: fs.existsSync(P.map),
   }
 }
@@ -175,6 +193,19 @@ const server = http.createServer(async (req, res) => {
       const next = coastPart + ',' + edge + ',[0,0]]'
       src = src.replace(m[0], 'export const GULF_WEST_RING: [number, number][] = [' + next)
       fs.writeFileSync(P.geometry, src)
+      // The generator's source file is the authority: update it too, or the next publish from the
+      // editor would regenerate the old edge and undo this drawing.
+      const gw = path.join(ROOT, 'tools', 'reference', 'gulf-west.json')
+      try {
+        const g = readJson(gw, null)
+        if (g && Array.isArray(g.ring)) {
+          const cut = g.ring.findIndex((p) => p[0] === -1.34353 && p[1] === 1.01432)
+          if (cut >= 0) {
+            g.ring = g.ring.slice(0, cut + 1).concat(pts.map((p) => [p[0], p[1]])).concat([[0, 0]])
+            writeJson(gw, g)
+          }
+        }
+      } catch (e) { /* mapGeometry.ts is still updated */ }
       // Refresh the preview the owner draws on, so it always matches the map.
       await run('python3', [path.join(ROOT, 'tools', 'west-preview.py')])
       console.log('[west-coast] ring updated with ' + pts.length + ' points at ' + new Date().toISOString())

@@ -192,6 +192,7 @@ function draw() {
       for (const p of eff) { ctx.beginPath(); ctx.arc((p[0] - ox) * scale, (p[1] - oy) * scale, 4, 0, 7); ctx.fill(); }
     }
   }
+  // The coastline drafts stay on the map until they are saved or cleared.
   if (mode === 'draw' && draft && draft.length) {
     ctx.fillStyle = '#4cc9ff';
     for (const p of draft) { ctx.beginPath(); ctx.arc((p[0] - ox) * scale, (p[1] - oy) * scale, 5, 0, 7); ctx.fill(); }
@@ -214,7 +215,7 @@ function draw() {
     ctx.drawImage(ov, c[0], c[1], c[2] - c[0], c[3] - c[1], (c[0] - ox) * scale, (c[1] - oy) * scale, (c[2] - c[0]) * scale, (c[3] - c[1]) * scale);
     ctx.globalAlpha = 1;
   }
-  const cd = coastMode === 'coast' ? coastDraft : (coastMode === 'west' ? westDraft : null);
+  const cd = coastDraft && coastDraft.length ? coastDraft : (westDraft && westDraft.length ? westDraft : null);
   if (cd && cd.length > 1) {
     ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 3;
     ctx.beginPath();
@@ -253,6 +254,12 @@ cv.addEventListener('mousedown', (e) => {
   }
   if (coastActive()) {
     const [sx, sy] = toSheet(e);
+    const draft = coastMode === 'coast' ? coastDraft : westDraft;
+    // Grab a nearby point to drag it; otherwise add a new one.
+    let best = -1, bd = 14 / scale;
+    (draft || []).forEach((p, i) => { const d = Math.hypot(p[0] - sx, p[1] - sy); if (d < bd) { bd = d; best = i; } });
+    if (best >= 0) { dragCoast = best; dragKind = coastMode; return; }
+    if (!draft) { if (coastMode === 'coast') coastDraft = []; else westDraft = []; }
     (coastMode === 'coast' ? coastDraft : westDraft).push([sx, sy]);
     if (coastMode === 'coast') previewCoast(); else draw();
     return;
@@ -288,10 +295,16 @@ window.addEventListener('mousemove', (e) => {
     const [sx, sy] = toSheet(e);
     eff[dragIdx] = [sx, sy];
     dirty = true; draw();
+  } else if (dragCoast >= 0) {
+    const draft = dragKind === 'coast' ? coastDraft : westDraft;
+    const [sx, sy] = toSheet(e);
+    draft[dragCoast] = [sx, sy];
+    if (dragKind === 'coast') previewCoast(); else draw();
   }
 });
 window.addEventListener('mouseup', () => {
   panning = false;
+  if (dragCoast >= 0) { dragCoast = -1; dragKind = null; }
   if (dragIdx >= 0) {
     dragIdx = -1;
     // Deliberately NOT saved here: a stray drag must never replace an outline.
@@ -430,9 +443,25 @@ function westRect() {
   return { x: WEST.u0 * c[2], y: WEST.v0 * c[3], w: (WEST.u1 - WEST.u0) * c[2], h: (WEST.v1 - WEST.v0) * c[3] };
 }
 let coastDraft = null, westDraft = null, coastMode = null;   // 'coast' | 'west' | null
+let dragCoast = -1, dragKind = null;
 let maskCanvas = null, maskCtx = null;
 
 function coastActive() { return coastMode !== null; }
+
+// The map's own coastline (the southern edge of the land) as editable points.
+function maskEdgePoints() {
+  const c = maskCanvasReady();
+  if (!c) return [];
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  const pts = [];
+  for (let x = 0; x < c.width; x += 6) {
+    for (let y = c.height - 1; y >= 0; y--) {
+      const i = (y * c.width + x) * 4;
+      if (d[i] > 127) { if (y > c.height * 0.72) pts.push([x, y]); break; }
+    }
+  }
+  return pts;
+}
 
 function maskCanvasReady() {
   if (maskCanvas || !maskImg.complete || !maskImg.naturalWidth) return maskCanvas;
@@ -514,19 +543,34 @@ function edgeOfColumn(d, W, H, x) {
   return H - 1;
 }
 
-$('coast-draw').onclick = () => { coastMode = 'coast'; coastDraft = []; status('Click to place coastline points (Enter or Close to finish).'); draw(); };
-$('coast-close').onclick = () => { if ((coastDraft || []).length >= 2) { coastMode = null; previewCoast(); status('Coastline drawn - press "Save coastline" to keep it.'); } else status('Click on the map to place at least two points first.'); };
+$('coast-draw').onclick = () => {
+  coastMode = 'coast';
+  // Start from the coastline that is already on the map: drag the points you want to move,
+  // click to add more, then save.
+  coastDraft = maskEdgePoints();
+  status('The current coastline is loaded: drag points to move them, click to add more, then "Save coastline".');
+  previewCoast();
+};
+$('coast-close').onclick = () => {
+  if ((coastDraft || []).length >= 2) {
+    coastMode = null;
+    previewCoast();
+    status('Coastline drawn - it stays on the map until you press "Save coastline" (or Clear to discard it).');
+  } else status('Click on the map to place at least two points first.');
+};
 $('coast-undo').onclick = () => { if (coastDraft && coastDraft.length) { coastDraft.pop(); draw(); } };
 $('coast-clear').onclick = () => { coastDraft = null; previewCoast(); status('Cleared.'); };
 $('west-draw').onclick = () => {
-  coastMode = 'west'; westDraft = [];
+  coastMode = 'west';
+  // Start from the western edge the map has now, so it can be dragged and extended.
+  westDraft = (st && st.westCoast) ? st.westCoast.slice() : [];
   // Show the western half of the continent, where the coast is procedural.
   const c = crop(), wr = westRect();
   const box = $('stage').getBoundingClientRect();
   scale = Math.min((box.width - 20) / (wr.w * 1.4), (box.height - 20) / (wr.h * 1.4));
   ox = wr.x; oy = wr.y;
   resize();
-  status('Click to place the western coastline points, north to south (the western half is the tan area).');
+  status('The current western edge is loaded: drag points to move them, click to add more, then "Save west coast".');
 };
 $('west-close').onclick = () => { if ((westDraft || []).length >= 2) { coastMode = null; status('West coast drawn - press "Save west coast" to keep it.'); draw(); } else status('Click on the map to place at least two points first.'); };
 $('west-undo').onclick = () => { if (westDraft && westDraft.length) { westDraft.pop(); draw(); } };

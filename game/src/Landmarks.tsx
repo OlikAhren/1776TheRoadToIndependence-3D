@@ -410,7 +410,7 @@ export default function Landmarks() {
       <CropField u={0.450} v={0.592} rows={3} cols={5} kind="tobacco" />
       {/* A new dock on the North Carolina coast, with a blue boat anchored just to its right. */}
       <BoatDock u={0.646} v={0.636} />
-      <BlueBoat u={0.672} v={0.636} />
+      <BlueBoat u={0.688} v={0.636} />
       {/* A small dock on Maryland's Atlantic shore, just below Delaware. */}
       <BoatDock u={0.628} v={0.520} />
       {/* A rum ship lying at anchor beside the dock. */}
@@ -433,7 +433,7 @@ export default function Landmarks() {
       {/* Rice in the flooded bottom of South Carolina. */}
       <CropField u={0.445} v={0.736} rows={3} cols={5} kind="rice" />
       {/* A small tobacco plantation in the bottom-right of North Carolina. */}
-      <CropField u={0.575} v={0.650} rows={2} cols={4} kind="tobacco" />
+      <CropField u={0.565} v={0.650} rows={2} cols={4} kind="tobacco" />
     </group>
   )
 }

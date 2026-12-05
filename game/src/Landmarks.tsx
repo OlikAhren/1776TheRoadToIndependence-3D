@@ -163,16 +163,28 @@ function BoatDock({ u, v }: { u: number; v: number }) {
   )
 }
 
-/** A small lighthouse on the coast, with a keeper's house. */
+/** A small lighthouse on the coast, with a keeper's house. The lamp blinks like a real one. */
 function Lighthouse({ u, v }: { u: number; v: number }) {
   const [x, z] = toWorld(u, v)
   const y = heightAtXZ(x, z)
+  const lamp = useRef<THREE.Mesh>(null)
+  const glow = useRef<THREE.PointLight>(null)
+  useFrame((s) => {
+    // A slow flash: about a second lit, three seconds dark.
+    const on = (s.clock.elapsedTime % 4) < 1.2
+    if (lamp.current) {
+      const m = lamp.current.material as THREE.MeshStandardMaterial
+      m.emissiveIntensity = on ? 2.6 : 0.3
+    }
+    if (glow.current) glow.current.intensity = on ? 14 : 0
+  })
   return (
     <group position={[x, y, z]}>
       <mesh position={[0, 5.5, 0]} castShadow><cylinderGeometry args={[1.0, 1.8, 11, 10]} /><meshStandardMaterial color={WHITE} roughness={0.85} /></mesh>
       <mesh position={[0, 8.4, 0]} castShadow><cylinderGeometry args={[1.02, 1.02, 2.2, 10]} /><meshStandardMaterial color={RED} roughness={0.85} /></mesh>
       <mesh position={[0, 11.4, 0]} castShadow><cylinderGeometry args={[1.35, 1.35, 0.7, 10]} /><meshStandardMaterial color={METAL} roughness={0.6} /></mesh>
-      <mesh position={[0, 12.2, 0]}><sphereGeometry args={[0.7, 8, 6]} /><meshStandardMaterial color="#ffe9a8" emissive="#ffdd88" emissiveIntensity={0.6} roughness={0.3} /></mesh>
+      <mesh ref={lamp} position={[0, 12.2, 0]}><sphereGeometry args={[0.7, 8, 6]} /><meshStandardMaterial color="#ffe9a8" emissive="#ffdd88" emissiveIntensity={0.6} roughness={0.3} /></mesh>
+      <pointLight ref={glow} position={[0, 12.2, 0]} color="#ffe9a8" distance={30} intensity={10} />
       <mesh position={[0, 13.0, 0]} castShadow><coneGeometry args={[1.4, 1.6, 10]} /><meshStandardMaterial color={RED} roughness={0.8} /></mesh>
       <mesh position={[5.5, 1.6, 2]} castShadow receiveShadow><boxGeometry args={[6, 3.2, 5]} /><meshStandardMaterial color={STONE} roughness={0.9} /></mesh>
       <mesh position={[5.5, 4.0, 2]} castShadow><boxGeometry args={[6.8, 1.6, 5.8]} /><meshStandardMaterial color={DARK} roughness={0.9} /></mesh>

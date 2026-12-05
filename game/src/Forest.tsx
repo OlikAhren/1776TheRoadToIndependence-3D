@@ -5,7 +5,7 @@ import React from 'react'
 import * as THREE from 'three'
 import { useMemo } from 'react'
 import { inBritRibbon } from './britRibbon'
-import { toWorld, heightAt, isLandAt, inlandAt, distanceToPolyline, colonyIndexAt, mulberry32, BEACH_W, pacificU, MAP_W } from './terrain'
+import { toWorld, heightAt, isLandAt, inlandAt, distanceToPolyline, colonyIndexAt, mulberry32, BEACH_W, pacificU, MAP_W, inExtraLake } from './terrain'
 import { COLONIES, RIDGE } from './mapGeometry'
 import { getLayout } from './labelLayout'
 import { colonyLabelAspect } from './MapLabels'
@@ -104,7 +104,9 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
         const fromCoast = (u - pacificU(v)) * MAP_W
         if (fromCoast < 32 || rand() > 0.22) continue
       }
-      if (!isLandAt(u, v)) continue // also excludes the lakes and the sea
+      if (!isLandAt(u, v)) continue
+      // No trees in the western lakes.
+      if (inExtraLake(u, v)) continue // also excludes the lakes and the sea
       if (u > 1 || (u < 0 && v > 0.8)) continue
       { const [bx, bz] = toWorld(u, v); if (inBritRibbon(bx, bz)) continue } // keep the BRITISH TERRITORY lettering clear
       if (inlandAt(u, v) < BEACH_W + 2) continue // not on the beach / cliff lip

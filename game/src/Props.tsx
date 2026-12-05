@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { COLONIES } from './mapGeometry'
-import { toWorld, toSheet, heightAtXZ, isLandAt, inlandAt, offshoreAt, colonyIndexAt, mulberry32, WATER_Y } from './terrain'
+import { toWorld, toSheet, heightAtXZ, isLandAt, inlandAt, offshoreAt, colonyIndexAt, mulberry32, WATER_Y, inExtraLake } from './terrain'
 import { britRibbon, inBritRibbon } from './britRibbon'
 import { territoryWords, clearOfTerritory } from './territory'
 
@@ -76,6 +76,7 @@ function gatorSpots() {
     const u = french ? 0.17 + rand() * 0.11 : 0.42 + rand() * 0.16
     const v = french ? 0.800 + rand() * 0.040 : 0.845 + rand() * 0.085
     if (!isLandAt(u, v)) continue
+    if (inExtraLake(u, v)) continue
     const inland = inlandAt(u, v)
     if (inland < 1.5 || inland > 12) continue
     if (colonyIndexAt(u, v) >= 0) continue
@@ -180,6 +181,7 @@ function frontierSpots() {
   for (let k = 0; k < 40000 && bm < B_MIDDLE; k++) {
     const u = -0.22 + rand() * 0.44, v = 0.22 + rand() * 0.46
     if (!isLandAt(u, v)) continue
+    if (inExtraLake(u, v)) continue
     if (inlandAt(u, v) < 6) continue
     if (colonyIndexAt(u, v) >= 0) continue
     const [x, z] = toWorld(u, v)
@@ -224,14 +226,15 @@ function useInstances(geos: THREE.BufferGeometry[], mats: THREE.Material[], matr
 function longhornSpots() {
   const rand = mulberry32(9147)
   const out: [number, number, number][] = []
-  const want = 36
+  const want = 26
   for (let k = 0; k < 90000 && out.length < want; k++) {
     // The first herd grazes just to the right of the western mountains; the rest along the
     // southern coast, well west of the "French Territory" lettering.
     const south = out.length >= 16
-    const u = south ? -0.30 + rand() * 0.34 : -0.46 + rand() * 0.18
+    const u = south ? -0.56 + rand() * 0.30 : -0.46 + rand() * 0.18
     const v = south ? 0.775 + rand() * 0.060 : 0.26 + rand() * 0.46
     if (!isLandAt(u, v)) continue
+    if (inExtraLake(u, v)) continue
     if (inlandAt(u, v) < 4) continue
     const [x, z] = toWorld(u, v)
     if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 11)) continue
@@ -269,6 +272,7 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
     for (let k = 0; k < 40000 && list.length < want; k++) {
       const u = u0 + rand() * (u1 - u0), v = v0 + rand() * (v1 - v0)
       if (!isLandAt(u, v)) continue
+      if (inExtraLake(u, v)) continue
       if (inlandAt(u, v) < 3) continue
       const [x, z] = toWorld(u, v)
       if (list.some(([px, , pz]) => Math.hypot(px - x, pz - z) < near)) continue

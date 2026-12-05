@@ -243,6 +243,33 @@ function longhornSpots() {
   return out
 }
 
+// ---------- A colonial fort ----------
+// A square star fort: ramparts, four corner bastions and a little signal tower.
+const FORT_MATS = [std('#9a958a'), std('#5d5348'), std('#3a2a22')]
+function fortGeo() {
+  const parts: Part[] = []; const add = mk(parts)
+  add(new THREE.BoxGeometry(17, 3.4, 17), 0, [0, 1.7, 0])                 // ramparts
+  for (const [x, z] of [[8.5, 8.5], [-8.5, 8.5], [8.5, -8.5], [-8.5, -8.5]] as [number, number][]) {
+    add(new THREE.BoxGeometry(6.5, 5.2, 6.5), 0, [x, 2.6, z])             // corner bastions
+  }
+  add(new THREE.BoxGeometry(5, 4.5, 5), 1, [0, 5.7, 0])                   // inner keep
+  add(new THREE.CylinderGeometry(0.35, 0.45, 9, 6), 2, [0, 9, 0])          // signal pole
+  return mergePerMaterial(parts, FORT_MATS.length)
+}
+
+/** Where the forts stand: one west of the "French Territory" lettering, one above-left of the
+ *  "Spanish Territory" lettering. */
+function fortSpots() {
+  const out: [number, number, number][] = []
+  const places: [number, number][] = [[0.075, 0.805], [0.445, 0.865]]
+  for (const [u, v] of places) {
+    if (!isLandAt(u, v)) continue
+    const [x, z] = toWorld(u, v)
+    out.push([x, Math.atan2(x, z), z])
+  }
+  return out
+}
+
 // ---------- Soldiers ----------
 // A foot soldier: coat, hat, boots and a musket. Spanish troops wear dark red, French blue.
 const SOLDIER_MATS = [std('#6b1f24'), std('#2f4f86'), std('#c8a27a'), std('#2a2a2e'), std('#b9b2a2')]
@@ -336,6 +363,23 @@ function teepeeSpots() {
     if (inBritRibbon(x, z, 8)) continue
     out.push([x, rand() * Math.PI * 2, z])
   }
+  // Two to the right of the words (east of the lettering, short of the mountains), and one
+  // below the British flag.
+  for (const s of [-1, 1]) {
+    const x = R.cx - R.nx * (R.half + 7) + R.dx * s * 11
+    const z = R.cz - R.nz * (R.half + 7) + R.dz * s * 11
+    const [u, v] = toSheet(x, z)
+    if (!isLandAt(u, v)) continue
+    if (inExtraLake(u, v)) continue
+    if (inBritRibbon(x, z, 8)) continue
+    out.push([x, rand() * Math.PI * 2, z])
+  }
+  {
+    const x = R.cx + R.nx * (R.half + 2) - R.dx * 13
+    const z = R.cz + R.nz * (R.half + 2) - R.dz * 13
+    const [u, v] = toSheet(x, z)
+    if (isLandAt(u, v) && !inExtraLake(u, v) && !inBritRibbon(x, z, 8)) out.push([x, rand() * Math.PI * 2, z])
+  }
   return out
 }
 
@@ -348,6 +392,7 @@ export default function Props() {
       gatGeo: gatorGeo(), gatAnchors: gatorSpots(),
       longhornGeo: longhornGeo(), longhornAnchors: longhornSpots(),
       soldierGeo: soldierGeo(), soldierAnchors: soldierSpots(),
+      fortGeo: fortGeo(), fortAnchors: fortSpots(),
       teepeeGeo: teepeeGeo(), teepeeAnchors: teepeeSpots(),
     }
   }, [])
@@ -411,6 +456,9 @@ export default function Props() {
       {data.natGeo.map((g, m) => <instancedMesh key={'na' + m} ref={(r) => { natRefs.current[m] = r }} args={[g, NAT_MATS[m], data.natAnchors.length]} castShadow frustumCulled={false} />)}
       {data.bufGeo.map((g, m) => <instancedMesh key={'bf' + m} ref={(r) => { bufRefs.current[m] = r }} args={[g, BUF_MATS[m], data.bufAnchors.length]} castShadow frustumCulled={false} />)}
       {data.gatGeo.map((g, m) => <instancedMesh key={'ga' + m} ref={(r) => { gatRefs.current[m] = r }} args={[g, GATOR_MATS[m], data.gatAnchors.length]} castShadow frustumCulled={false} />)}
+      {useInstances(data.fortGeo, FORT_MATS, data.fortAnchors.map(([x, yaw, z]) => {
+        const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.2, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(1.1); d.updateMatrix(); return d.matrix.clone()
+      }))}
       {useInstances(data.longhornGeo, LONGHORN_MATS, data.longhornAnchors.map(([x, yaw, z]) => {
         const d = new THREE.Object3D(); d.position.set(x, heightAtXZ(x, z) - 0.1, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(1.4); d.updateMatrix(); return d.matrix.clone()
       }))}

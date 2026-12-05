@@ -28,6 +28,7 @@ const P = {
   palette: path.join(ROOT, 'game', 'public', 'palette.json'),
   emitter: path.join(ROOT, 'tools', 'emit-1776-map.mjs'),
   mask: path.join(ROOT, 'game', 'public', 'landmask.png'),
+  westPreview: path.join(ROOT, 'tools', 'reference', 'west-preview.png'),
   geometry: path.join(ROOT, 'game', 'src', 'mapGeometry.ts'),
   game: path.join(ROOT, 'game'),
 }
@@ -133,6 +134,13 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, fs.readFileSync(P.mask), 'image/png')
     }
 
+    // The procedural western half of the continent (off the left of the scanned sheet), so the
+    // owner can draw a coastline there too.
+    if (req.method === 'GET' && url.pathname === '/west.png') {
+      if (!fs.existsSync(P.westPreview)) return send(res, 404, 'west preview missing', 'text/plain')
+      return send(res, 200, fs.readFileSync(P.westPreview), 'image/png')
+    }
+
     // The owner drew a new coastline; the browser did the pixel work and sends the finished mask.
     if (req.method === 'POST' && url.pathname === '/api/coastline') {
       const body = await readBody(req)
@@ -158,15 +166,17 @@ const server = http.createServer(async (req, res) => {
       const m = src.match(/export const GULF_WEST_RING[^=]*=\s*\[([\s\S]*?)\]\s*\n/)
       if (!m) return json(res, 500, { error: 'could not find GULF_WEST_RING in mapGeometry.ts' })
       const bodyTxt = m[1]
-      // The ring is: [0,0], the Gulf coast, then the western closing edge back to [0,0].
-      // Replace everything after the coast curve (the last closing vertices) with the new edge.
-      const coastEnd = bodyTxt.lastIndexOf('],[')
-      if (coastEnd < 0) return json(res, 500, { error: 'unexpected ring shape' })
-      const coastPart = bodyTxt.slice(0, coastEnd + 1)
+      // The ring is: [0,0], the Gulf coast curve, then the western closing edge back to [0,0].
+      // Keep the coast curve and replace everything after it with the newly drawn edge.
+      const coastEnd = bodyTxt.indexOf('[-1.34353,1.01432]')
+      if (coastEnd < 0) return json(res, 500, { error: 'could not find the end of the Gulf coast curve' })
+      const coastPart = bodyTxt.slice(0, coastEnd + '[-1.34353,1.01432]'.length)
       const edge = pts.map((p) => '[' + p[0] + ',' + p[1] + ']').join(',')
       const next = coastPart + ',' + edge + ',[0,0]]'
       src = src.replace(m[0], 'export const GULF_WEST_RING: [number, number][] = [' + next)
       fs.writeFileSync(P.geometry, src)
+      // Refresh the preview the owner draws on, so it always matches the map.
+      await run('python3', [path.join(ROOT, 'tools', 'west-preview.py')])
       console.log('[west-coast] ring updated with ' + pts.length + ' points at ' + new Date().toISOString())
       return json(res, 200, { ok: true, points: pts.length })
     }

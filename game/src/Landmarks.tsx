@@ -378,6 +378,62 @@ function IndustrialMill({ u, v, scale = 1 }: { u: number; v: number; scale?: num
 }
 
 
+
+/**
+ * Cuba, drawn as an island sprite on the sea south-east of Florida: a flat card lying on the
+ * water, inked in the style of the old chart (a slim crescent, thick in the west, tapering to a
+ * point in the east). The land mask cannot carry it - the terrain builder keeps only one
+ * connected land mass - so it lives here as its own piece of map.
+ */
+function CubaIsland({ u, v }: { u: number; v: number }) {
+  const [x, z] = toWorld(u, v)
+  const tex = useMemo(() => {
+    const W = 512, H = 256
+    const canvas = document.createElement('canvas')
+    canvas.width = W; canvas.height = H
+    const ctx = canvas.getContext('2d')!
+    ctx.clearRect(0, 0, W, H)
+    // The outline of the island, in canvas pixels (a slim crescent).
+    const pts: [number, number][] = [
+      [18, 118], [46, 96], [82, 74], [140, 70], [230, 78], [330, 92], [420, 104],
+      [478, 116], [496, 134], [470, 146], [410, 140], [330, 128], [250, 122], [180, 132],
+      [120, 152], [74, 166], [36, 158], [14, 142],
+    ]
+    ctx.beginPath()
+    ctx.moveTo(pts[0][0], pts[0][1])
+    for (const [px, py] of pts.slice(1)) ctx.lineTo(px, py)
+    ctx.closePath()
+    // Land: the same tan as the sheet, with an inked coast.
+    ctx.fillStyle = '#c9b183'
+    ctx.fill()
+    ctx.strokeStyle = '#4a3520'
+    ctx.lineWidth = 4
+    ctx.stroke()
+    // A soft inner shade so the island does not read as a flat sticker.
+    ctx.save()
+    ctx.clip()
+    const grad = ctx.createLinearGradient(0, 60, 0, 180)
+    grad.addColorStop(0, 'rgba(90,66,38,0.30)')
+    grad.addColorStop(0.45, 'rgba(255,245,220,0.10)')
+    grad.addColorStop(1, 'rgba(90,66,38,0.26)')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, W, H)
+    ctx.restore()
+    const t = new THREE.CanvasTexture(canvas)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 8
+    return t
+  }, [])
+  return (
+    <group position={[x, WATER_Y + 0.12, z]} rotation={[0, 0.06, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[46, 23]} />
+        <meshBasicMaterial map={tex} transparent depthWrite={false} />
+      </mesh>
+    </group>
+  )
+}
+
 /** A Spanish flag on a pole: red with a yellow band across the middle. The cloth waves in the wind. */
 function SpanishFlag({ u, v }: { u: number; v: number }) {
   const [x, z] = toWorld(u, v)
@@ -450,6 +506,8 @@ export default function Landmarks() {
       {/* A second dock and rum ship on Rhode Island's east shore. */}
       <BoatDock u={0.800} v={0.385} />
       <RumShip u={0.848} v={0.383} />
+      {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
+      <CubaIsland u={0.545} v={0.845} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
       <SpanishFlag u={-0.340} v={0.800} />
       {/* A little church at the bottom-left of Pennsylvania. */}

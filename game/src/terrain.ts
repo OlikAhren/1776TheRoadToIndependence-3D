@@ -11,7 +11,6 @@
 import { COLONIES, RIDGE, MAP_W, MAP_D, GULF_WEST_RING } from './mapGeometry'
 
 /** Bump when the land mask artwork changes, so browsers fetch the new coastline. */
-export const LANDMASK_VERSION = '7'
 
 export { MAP_W, MAP_D }
 
@@ -313,8 +312,15 @@ export function loadMapField(): Promise<MapField> {
         } catch (e) { reject(e) }
       }
       img.onerror = () => reject(new Error('landmask.png failed to load'))
-      // The version query busts the browser cache when the coastline artwork changes.
-      img.src = import.meta.env.BASE_URL + 'landmask.png?v=' + LANDMASK_VERSION
+      // Fetch the artwork with no-store and hand the image a blob URL: the coastline changes
+      // often, and a cached copy would silently show the old shore.
+      fetch(import.meta.env.BASE_URL + 'landmask.png', { cache: 'no-store' })
+        .then((res) => {
+          if (!res.ok) throw new Error('landmask.png failed to load')
+          return res.blob()
+        })
+        .then((blob) => { img.src = URL.createObjectURL(blob) })
+        .catch(() => reject(new Error('landmask.png failed to load')))
     })
   }
   return loading

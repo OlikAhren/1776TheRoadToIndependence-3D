@@ -28,6 +28,7 @@ const P = {
   palette: path.join(ROOT, 'game', 'public', 'palette.json'),
   emitter: path.join(ROOT, 'tools', 'emit-1776-map.mjs'),
   mask: path.join(ROOT, 'game', 'public', 'landmask.png'),
+  maskRef: path.join(ROOT, 'tools', 'reference', 'landmask.png'),
   westPreview: path.join(ROOT, 'tools', 'reference', 'west-preview.png'),
   geometry: path.join(ROOT, 'game', 'src', 'mapGeometry.ts'),
   game: path.join(ROOT, 'game'),
@@ -167,6 +168,10 @@ const server = http.createServer(async (req, res) => {
       if (!m) return json(res, 400, { error: 'expected a PNG data url' })
       const bytes = Buffer.from(m[1], 'base64')
       if (bytes.length < 1000) return json(res, 400, { error: 'the PNG looks empty' })
+      // The generator's SOURCE file is the authority: it copies tools/reference/landmask.png over
+      // game/public/landmask.png on every publish, so a save that only touched the game copy
+      // would be silently undone by the next publish.
+      fs.writeFileSync(P.maskRef, bytes)
       fs.writeFileSync(P.mask, bytes)
       // Keep the built site in step so the preview shows it without a rebuild.
       const built = path.join(P.game, 'dist', 'landmask.png')

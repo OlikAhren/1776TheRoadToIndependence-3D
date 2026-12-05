@@ -438,9 +438,9 @@ function CubaIsland({ u, v }: { u: number; v: number }) {
 function SpanishFlag({ u, v }: { u: number; v: number }) {
   const [x, z] = toWorld(u, v)
   const y = heightAtXZ(x, z)
-  // The flag is 15% larger than before: the pole stays, the cloth grows.
-  const W = 4.2 * 1.15, H = 3.0 * 1.15, BAND = 1.1 * 1.15
-  const STRIPS = 7
+  // The cloth is the size of the Spanish territory flag in Florida (8 x 5 world units).
+  const W = 8, H = 5, BAND = 1.83
+  const STRIPS = 9
   const stripW = W / STRIPS
   const strips = useRef<(THREE.Group | null)[]>([])
   useFrame((st) => {
@@ -456,8 +456,8 @@ function SpanishFlag({ u, v }: { u: number; v: number }) {
   })
   return (
     <group position={[x, y, z]} rotation={[0, 0.5, 0]}>
-      <mesh position={[0, 5.5, 0]} castShadow><cylinderGeometry args={[0.22, 0.3, 11, 8]} /><meshStandardMaterial color="#5a4028" roughness={0.95} /></mesh>
-      <group position={[0.35, 8.4, 0]}>
+      <mesh position={[0, 6.5, 0]} castShadow><cylinderGeometry args={[0.26, 0.34, 13, 8]} /><meshStandardMaterial color="#5a4028" roughness={0.95} /></mesh>
+      <group position={[0.4, 9.6, 0]}>
         {Array.from({ length: STRIPS }, (_, i) => (
           <group
             key={i}
@@ -475,8 +475,43 @@ function SpanishFlag({ u, v }: { u: number; v: number }) {
           </group>
         ))}
       </group>
-      <mesh position={[0, 11.2, 0]}><sphereGeometry args={[0.3, 7, 6]} /><meshStandardMaterial color="#d9a82a" metalness={0.5} roughness={0.4} /></mesh>
+      <mesh position={[0, 13.4, 0]}><sphereGeometry args={[0.36, 7, 6]} /><meshStandardMaterial color="#d9a82a" metalness={0.5} roughness={0.4} /></mesh>
     </group>
+  )
+}
+
+/** The words "SPANISH TERRITORY", inked on the ground beside the western Spanish flag. */
+function SpanishTerritoryLabel({ u, v }: { u: number; v: number }) {
+  const [x, z] = toWorld(u, v)
+  const { tex, aspect } = useMemo(() => {
+    const px = 96
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')!
+    const font = `italic bold ${px}px Georgia, "Times New Roman", serif`
+    ctx.font = font
+    ;(ctx as unknown as { letterSpacing: string }).letterSpacing = '5px'
+    const w = Math.ceil(ctx.measureText('SPANISH TERRITORY').width) + 40
+    const h = Math.ceil(px * 1.6)
+    canvas.width = w; canvas.height = h
+    ctx.font = font
+    ;(ctx as unknown as { letterSpacing: string }).letterSpacing = '5px'
+    ctx.fillStyle = '#2b1d12'
+    ctx.globalAlpha = 0.72
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('SPANISH TERRITORY', w / 2, h / 2)
+    const t = new THREE.CanvasTexture(canvas)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 8
+    return { tex: t, aspect: w / h }
+  }, [])
+  const height = 11
+  const width = height * aspect
+  return (
+    <mesh position={[x, heightAtXZ(x, z) + 0.5, z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
+      <planeGeometry args={[width, height]} />
+      <meshBasicMaterial map={tex} transparent depthWrite={false} depthTest={false} toneMapped={false} />
+    </mesh>
   )
 }
 
@@ -510,6 +545,7 @@ export default function Landmarks() {
       <CubaIsland u={0.545} v={0.845} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
       <SpanishFlag u={-0.340} v={0.800} />
+      <SpanishTerritoryLabel u={-0.520} v={0.785} />
       {/* A little church at the bottom-left of Pennsylvania. */}
       <Church u={0.405} v={0.489} />
       {/* A cattle pen west of North Carolina. */}

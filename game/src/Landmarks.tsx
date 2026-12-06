@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { heightAtXZ, toWorld, WATER_Y } from './terrain'
-import { WavingSpanishFlag } from './Flags'
+import { WavingFlag } from './Flags'
 
 const GREEN = '#6f9a3f'
 const GOLD = '#c9a53a'
@@ -481,7 +481,7 @@ function CubaIsland({ u, v }: { u: number; v: number }) {
         <meshBasicMaterial map={tex} transparent depthWrite={false} />
       </mesh>
       {/* A big Spanish flag planted on the island, waving exactly like the other two. */}
-      <WavingSpanishFlag x={-9} y={0} z={-1} scale={1.6} phase={0.8} />
+      <WavingFlag kind="es" x={-9} y={0} z={-1} scale={1.6} phase={0.8} />
     </group>
   )
 }
@@ -647,6 +647,8 @@ export default function Landmarks() {
       <CubaIsland u={0.635} v={0.995} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}
       <BahamasIslands u={0.700} v={0.935} />
+      {/* A British flag flying over the Bahamas, waving like the rest. */}
+      <WavingFlag kind="gb" x={7} y={0} z={0} scale={1.4} phase={2.4} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
       <SpanishTerritoryLabel u={-0.205} v={0.852} />
       {/* A little church at the bottom-left of Pennsylvania. */}

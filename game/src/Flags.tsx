@@ -51,16 +51,16 @@ const frag = /* glsl */`
  * The Spanish flag cloth as a self-contained waving component: the same shader, texture and
  * size as the flags planted in the ground, so a flag flown anywhere matches them exactly.
  */
-export function WavingSpanishFlag({
-  x, y, z, scale = 1, phase = 0,
-}: { x: number; y: number; z: number; scale?: number; phase?: number }) {
+export function WavingFlag({
+  kind = 'es', x, y, z, scale = 1, phase = 0,
+}: { kind?: 'gb' | 'fr' | 'es'; x: number; y: number; z: number; scale?: number; phase?: number }) {
   const { mat, geo } = useMemo(() => {
-    const uniforms = { uTime: { value: 0 }, uPhase: { value: phase }, uMap: { value: flagTexture('es') } }
+    const uniforms = { uTime: { value: 0 }, uPhase: { value: phase }, uMap: { value: flagTexture(kind) } }
     const m = new THREE.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide })
     const g = new THREE.PlaneGeometry(CLOTH_W, CLOTH_H, 16, 6)
     g.translate(CLOTH_W / 2, 0, 0)
     return { mat: m, geo: g }
-  }, [phase])
+  }, [kind, phase])
   useFrame((s) => { (mat.uniforms.uTime.value as number) = s.clock.elapsedTime })
   const POLE = 11 * scale
   return (

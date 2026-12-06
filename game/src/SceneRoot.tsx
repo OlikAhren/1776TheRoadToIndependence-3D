@@ -107,6 +107,13 @@ export default function SceneRoot() {
   // The opening view centres on the Committee of Five's carriage and buggy.
   const start = useMemo(() => {
     const cs = carriageSpot()
+    // A ?cam=x,z query parameter moves the opening view, so a screenshot can look at any part
+    // of the map without a special build. Players never pass it.
+    const q = new URLSearchParams(window.location.search).get('cam')
+    const m = q ? q.split(',').map(Number) : null
+    if (m && m.length === 2 && Number.isFinite(m[0]) && Number.isFinite(m[1])) {
+      return { x: m[0], y: heightAtXZ(m[0], m[1]), z: m[1] }
+    }
     return { x: cs.x, y: heightAtXZ(cs.x, cs.z), z: cs.z }
   }, [])
   return (

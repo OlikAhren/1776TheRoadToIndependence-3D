@@ -681,18 +681,19 @@ export default function Landmarks() {
       <LogCabin u={0.265} v={0.310} rot={0.35} />
       <LogCabin u={0.300} v={0.315} rot={-0.35} />
       <LogCabin u={0.335} v={0.305} rot={0.15} />
-      {/* The western clouds, spread out in three wide columns well off the left edge of the
-          sheet and half as opaque as before, so they sit quietly over the open country. */}
-      <Cloud u={-0.345} v={0.380} height={52} scale={1.1} drift={0.4} rot={0.4} seed={101} opacity={0.1125} />
-      <Cloud u={-0.235} v={0.500} height={62} scale={0.9} drift={1.9} rot={2.1} seed={102} opacity={0.1125} />
-      <Cloud u={-0.125} v={0.365} height={48} scale={1.25} drift={3.1} rot={4.0} seed={103} opacity={0.1125} />
-      <Cloud u={-0.350} v={0.605} height={70} scale={0.8} drift={4.6} rot={1.2} seed={104} opacity={0.1125} />
-      <Cloud u={-0.235} v={0.735} height={58} scale={1.0} drift={5.4} rot={5.1} seed={105} opacity={0.1125} />
-      <Cloud u={-0.115} v={0.600} height={66} scale={0.95} drift={2.2} rot={3.3} seed={106} opacity={0.1125} />
-      <Cloud u={-0.350} v={0.805} height={50} scale={1.05} drift={0.9} rot={2.7} seed={107} opacity={0.1125} />
-      <Cloud u={-0.230} v={0.790} height={58} scale={0.9} drift={3.6} rot={0.6} seed={108} opacity={0.1125} />
-      <Cloud u={-0.115} v={0.800} height={50} scale={1.15} drift={5.1} rot={4.5} seed={109} opacity={0.1125} />
-      <Cloud u={-0.120} v={0.730} height={62} scale={0.85} drift={1.7} rot={3.8} seed={110} opacity={0.1125} />
+      {/* The western clouds: a wide, regular lattice well spread so no two of them can
+          merge into one blob, pushed further left than they were, and at half the opacity,
+          so they drift quietly over the open western country. */}
+      <Cloud u={-0.340} v={0.440} height={52} scale={1.1} drift={0.4} rot={0.4} seed={101} opacity={0.1125} />
+      <Cloud u={-0.110} v={0.440} height={48} scale={1.25} drift={3.1} rot={4.0} seed={103} opacity={0.1125} />
+      <Cloud u={-0.225} v={0.560} height={62} scale={0.9} drift={1.9} rot={2.1} seed={102} opacity={0.1125} />
+      <Cloud u={0.005} v={0.560} height={66} scale={0.95} drift={2.2} rot={3.3} seed={106} opacity={0.1125} />
+      <Cloud u={-0.340} v={0.560} height={70} scale={0.8} drift={4.6} rot={1.2} seed={104} opacity={0.1125} />
+      <Cloud u={-0.340} v={0.680} height={50} scale={1.05} drift={0.9} rot={2.7} seed={107} opacity={0.1125} />
+      <Cloud u={-0.110} v={0.680} height={58} scale={0.9} drift={3.6} rot={0.6} seed={108} opacity={0.1125} />
+      <Cloud u={-0.225} v={0.800} height={58} scale={1.0} drift={5.4} rot={5.1} seed={105} opacity={0.1125} />
+      <Cloud u={0.005} v={0.800} height={62} scale={0.85} drift={1.7} rot={3.8} seed={110} opacity={0.1125} />
+      <Cloud u={-0.110} v={0.800} height={50} scale={1.15} drift={5.1} rot={4.5} seed={109} opacity={0.1125} />
       {/* Clouds over the Atlantic, to the right of the "ATLANTIC OCEAN" words. */}
       <Cloud u={0.895} v={0.135} height={52} scale={1.1} drift={0.8} rot={1.5} seed={111} />
       <Cloud u={0.965} v={0.250} height={58} scale={0.9} drift={2.6} rot={3.4} seed={112} />

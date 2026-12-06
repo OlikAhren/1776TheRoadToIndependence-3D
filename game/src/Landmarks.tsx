@@ -620,26 +620,31 @@ function SpanishTerritoryLabel({ u, v }: { u: number; v: number }) {
 }
 
 /**
- * A small white place-name lying on the water just below an island sprite. The letters are
- * white with a soft dark halo, so they read over the blue sea without covering anything.
+ * A small place-name lying on the water just below an island sprite. Set in the same hand as
+ * the colony and ocean names: bold Georgia, all caps, the pale sea-ink colour at the same
+ * faint opacity as "ATLANTIC OCEAN" and "GULF OF MEXICO".
  */
 function SeaPlaceLabel({ x, z, text, size = 4.6 }: { x: number; z: number; text: string; size?: number }) {
   const { tex, aspect } = useMemo(() => {
     const px = 72
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')!
-    const font = `${px}px Georgia, "Times New Roman", serif`
-    ctx.font = font
-    const w = Math.ceil(ctx.measureText(text).width) + 28
-    const h = Math.ceil(px * 1.4)
+    const font = `bold ${px}px Georgia, "Times New Roman", serif`
+    const label = text.toUpperCase()
+    const setup = () => {
+      ctx.font = font
+      ;(ctx as unknown as { letterSpacing: string }).letterSpacing = '10px'
+    }
+    setup()
+    const w = Math.ceil(ctx.measureText(label).width) + 40
+    const h = Math.ceil(px * 1.6)
     canvas.width = w; canvas.height = h
-    ctx.font = font
+    setup()
+    ctx.fillStyle = '#e6eef2'
+    ctx.globalAlpha = 0.4
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.shadowColor = 'rgba(8,20,32,0.85)'
-    ctx.shadowBlur = 9
-    ctx.fillStyle = '#ffffff'
-    ctx.fillText(text, w / 2, h / 2)
+    ctx.fillText(label, w / 2, h / 2)
     const t = new THREE.CanvasTexture(canvas)
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 8
@@ -648,9 +653,9 @@ function SeaPlaceLabel({ x, z, text, size = 4.6 }: { x: number; z: number; text:
   const height = size
   const width = height * aspect
   return (
-    <mesh position={[x, WATER_Y + 0.18, z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={5}>
+    <mesh position={[x, WATER_Y + 0.08, z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
       <planeGeometry args={[width, height]} />
-      <meshBasicMaterial map={tex} transparent depthWrite={false} depthTest={false} toneMapped={false} />
+      <meshBasicMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
     </mesh>
   )
 }
@@ -794,10 +799,10 @@ export default function Landmarks() {
       <CubaIsland u={0.635} v={0.995} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}
       <BahamasIslands u={0.700} v={0.935} />
-      {/* Their name, in small white letters on the water just below the chain. */}
-      <SeaPlaceLabel x={62} z={326} text="The Bahamas" />
-      {/* Cuba's name, in small white letters on the water just below the island. */}
-      <SeaPlaceLabel x={42} z={369} text="Cuba" />
+      {/* Their name, in the same faint sea-ink capitals as the ocean labels. */}
+      <SeaPlaceLabel x={62} z={323} text="The Bahamas" />
+      {/* Cuba's name, in the same hand, just below the island. */}
+      <SeaPlaceLabel x={42} z={367} text="Cuba" />
       {/* A British flag flying over the Bahamas, waving like the rest. It sits on the island
           chain itself: the Bahamas lie at u 0.700, v 0.935, which is world x 62, z 316. */}
       <WavingFlag kind="gb" x={62} y={WATER_Y + 0.12} z={316} scale={0.9} phase={2.4} />

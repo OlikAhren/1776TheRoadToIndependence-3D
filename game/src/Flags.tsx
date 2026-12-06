@@ -5,7 +5,8 @@ import * as THREE from 'three'
 import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { flagAnchors } from './territory'
-import { toSheet, heightAtXZ } from './terrain'
+import { toSheet, heightAtXZ, isLandAt } from './terrain'
+import { britRibbon } from './britRibbon'
 
 const POLE_H = 11, CLOTH_W = 8, CLOTH_H = 5
 
@@ -79,6 +80,23 @@ export function WavingFlag({
   )
 }
 
+/** A single feather, drawn on a canvas: a pale plume with a darker shaft. */
+function featherTexture() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256
+  const g = c.getContext('2d')!
+  g.fillStyle = '#f0e7d2'
+  g.beginPath()
+  g.moveTo(64, 246)
+  g.quadraticCurveTo(14, 150, 62, 14)
+  g.quadraticCurveTo(116, 150, 64, 246)
+  g.closePath()
+  g.fill()
+  g.strokeStyle = '#b99a63'
+  g.lineWidth = 5
+  g.beginPath(); g.moveTo(64, 248); g.quadraticCurveTo(56, 130, 64, 12); g.stroke()
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
+}
+
 export default function Flags() {
   const { flags, timeU } = useMemo(() => {
     const A = flagAnchors()
@@ -88,22 +106,33 @@ export default function Flags() {
     const { x: nx, z: nz } = A.north
     const { x: fnx, z: fnz } = A.frenchNorth
     const timeU = { value: 0 }
-    const mk = (kind: 'gb' | 'fr' | 'es', x: number, z: number, phase: number) => {
+    const mk = (kind: 'gb' | 'fr' | 'es', x: number, z: number, phase: number, feather = false) => {
       const mat = new THREE.ShaderMaterial({ uniforms: { uTime: timeU, uPhase: { value: phase }, uMap: { value: flagTexture(kind) } }, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide })
       const geo = new THREE.PlaneGeometry(CLOTH_W, CLOTH_H, 16, 6); geo.translate(CLOTH_W / 2, 0, 0)
-      return { x, z, y: heightAtXZ(x, z), mat, geo }
+      return { x, z, y: heightAtXZ(x, z), mat, geo, feather }
     }
     // The fourth flag stands with the "French and Spanish Settlements" lettering: a Spanish
     // flag, waving like the one in Florida, at the west end of those words.
     // Six flags: British along the Appalachians, British over Florida, British at the northern
     // outpost, French on the Gulf coast, and the two Spanish flags.
+    // The feathered flag: the same cloth and the same size as the British flag, standing well to
+    // the far left of it, out in the open country west of the "British Territory" lettering.
+    const R = britRibbon()
+    let ffx = bx + R.nx * 44, ffz = bz + R.nz * 44
+    for (let k = 0; k < 40; k++) {
+      const [fu, fv] = toSheet(ffx, ffz)
+      if (isLandAt(fu, fv)) break
+      ffx -= R.nx * 1.5; ffz -= R.nz * 1.5
+    }
+    const featherFlag = mk('gb', ffx, ffz, 1.6, true)
     return {
-      flags: [mk('gb', bx, bz, 0), mk('fr', fx, fz, 2), mk('gb', sx, sz, 4), mk('es', gx, gz, 5.5), mk('es', wx, wz, 1.2), mk('gb', nx, nz, 3.3), mk('fr', fnx, fnz, 2.7)],
+      flags: [mk('gb', bx, bz, 0), mk('fr', fx, fz, 2), mk('gb', sx, sz, 4), mk('es', gx, gz, 5.5), mk('es', wx, wz, 1.2), mk('gb', nx, nz, 3.3), mk('fr', fnx, fnz, 2.7), featherFlag],
       timeU,
     }
   }, [])
   useFrame((s) => { timeU.value = s.clock.elapsedTime })
   void toSheet
+  const feather = useMemo(() => featherTexture(), [])
   return (
     <group>
       {flags.map((f, i) => (
@@ -112,6 +141,13 @@ export default function Flags() {
           <mesh position={[0, POLE_H / 2 - 1.2, 0]} castShadow><cylinderGeometry args={[0.18, 0.24, POLE_H + 2.4, 6]} /><meshStandardMaterial color="#4a3422" roughness={0.9} /></mesh>
           <mesh position={[0, POLE_H + 1.2, 0]}><sphereGeometry args={[0.35, 8, 6]} /><meshStandardMaterial color="#d9a82a" metalness={0.6} roughness={0.35} /></mesh>
           <mesh position={[0.18, POLE_H - CLOTH_H / 2 - 0.4, 0]} geometry={f.geo} material={f.mat} frustumCulled={false} />
+          {/* The feather, tied to the top of the pole, on the flag far to the west. */}
+          {f.feather && (
+            <mesh position={[0.55, POLE_H + 3.6, 0]} rotation={[0, 0.2, -0.22]}>
+              <planeGeometry args={[3.4, 7.4]} />
+              <meshBasicMaterial map={feather} transparent side={THREE.DoubleSide} depthWrite={false} />
+            </mesh>
+          )}
         </group>
       ))}
     </group>

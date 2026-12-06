@@ -3,12 +3,14 @@
 // graphics stack arrives as a second chunk while the land mask is still decoding.
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useThree } from '@react-three/fiber'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import * as THREE from 'three'
 import GameScene from './GameScene'
 import { COLONIES, MAP_W, MAP_D } from './mapGeometry'
+import { carriageSpot } from './Riders'
+import { heightAtXZ } from './terrain'
 
 // Cap the pixel ratio: fill rate scales with the square of the ratio, and a
 // 3x display would shade 9x the pixels of 1x. Classroom Chromebooks are
@@ -41,19 +43,17 @@ const COL_X0 = (cu0 - 0.5) * MAP_W, COL_X1 = (cu1 - 0.5) * MAP_W
 const COL_Z0 = (cv0 - 0.5) * MAP_D, COL_Z1 = (cv1 - 0.5) * MAP_D
 
 // --- Default view -----------------------------------------------------------
-// The game opens on Philadelphia (Pennsylvania's capital, from COLONIES) with a ground band of about
-// 180 world units in view. Zoomed all the way out the band is 430 units, so the view never shows the
-// empty ocean, the Gulf or the far-western land: the thirteen colonies are reached by panning.
-const PHILLY = COLONIES.find((c) => c.name === 'Pennsylvania')!.capital
-const PA_X = (PHILLY.u - 0.5) * MAP_W, PA_Z = (PHILLY.v - 0.5) * MAP_D
+// The game opens on the Committee of Five's carriage and buggy, at the same zoom as before
+// (a ground band of about 180 world units in view). Zoomed all the way out the band is 430
+// units, so the view never shows the empty ocean, the Gulf or the far-western land: the
+// thirteen colonies are reached by panning.
 const DEFAULT_BAND = 180
 const DEFAULT_DIST = DEFAULT_BAND / (BAND_N + BAND_S)
 const MAX_BAND = 430
 const MAX_DIST = MAX_BAND / (BAND_N + BAND_S)
 const MIN_DIST = 35
-// The ground band is [z - BAND_N d, z + BAND_S d] around the camera target's z; offset the target
-// so Pennsylvania sits at the middle of the frame rather than at the band's far edge.
-const TARGET0 = new THREE.Vector3(PA_X, 0, PA_Z)
+// The ground band is [z - BAND_N d, z + BAND_S d] around the camera target's z; the target is
+// the carriage, so it sits at the middle of the frame when the game opens.
 const PAN_W = 150 // horizontal pan limit west of the colonies' centre, world units (wide enough to reach the western continent)
 const PAN_E = 320 // and east of it: the open Atlantic carries the cloud groups right out to the horizon
 // The visible band may reach this far past the colonies: some western land and the north-east
@@ -104,13 +104,18 @@ function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl 
 
 export default function SceneRoot() {
   const controls = useRef<OrbitControlsImpl>(null)
+  // The opening view centres on the Committee of Five's carriage and buggy.
+  const start = useMemo(() => {
+    const cs = carriageSpot()
+    return { x: cs.x, y: heightAtXZ(cs.x, cs.z), z: cs.z }
+  }, [])
   return (
     <Canvas
       shadows
       dpr={[1, DPR_CAP]}
-      // Start part-way in at a locked pitch, looking at Pennsylvania.
+      // Start part-way in at a locked pitch, looking at the carriage.
       camera={{
-        position: [TARGET0.x, TARGET0.y + DEFAULT_DIST * Math.sin(ALPHA), TARGET0.z + DEFAULT_DIST * Math.cos(ALPHA)],
+        position: [start.x, start.y + DEFAULT_DIST * Math.sin(ALPHA), start.z + DEFAULT_DIST * Math.cos(ALPHA)],
         fov: FOV, near: 1, far: 3000,
       }}
       gl={{
@@ -127,7 +132,7 @@ export default function SceneRoot() {
       <OrbitControls
         ref={controls}
         // Look down the coastline from the Atlantic, with north up.
-        target={[TARGET0.x, TARGET0.y, TARGET0.z]}
+        target={[start.x, start.y, start.z]}
         enableRotate={false}
         enablePan
         enableZoom

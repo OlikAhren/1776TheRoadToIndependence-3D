@@ -557,6 +557,8 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   patrol(0.6280, 0.5260) // Maryland dock
   patrol(0.7800, 0.3810) // Rhode Island dock
   patrol(0.6380, 0.6360) // North Carolina dock
+  // One more redcoat just below the Rhode Island state house.
+  patrol(0.7650, 0.3860)
   return { spanish, french, british, britishPatrol }
 }
 

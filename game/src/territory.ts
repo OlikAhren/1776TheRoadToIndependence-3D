@@ -67,8 +67,8 @@ export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanis
   // lettering, so the two flags stand at the ends of the words.
   const G = settlementsFlag()
   const [wx, wz] = toWorld(SPANISH_WEST.u, SPANISH_WEST.v)
-  // Northern outpost: the flag stands just north of its fort.
-  const [nx, nz] = toWorld(NORTH_OUTPOST.u, NORTH_OUTPOST.v - 0.016)
+  // Northern outpost: the flag stands at the bottom right (south-east) corner of its fort.
+  const [nx, nz] = toWorld(NORTH_OUTPOST.u + 0.025, NORTH_OUTPOST.v + 0.015)
   // The northern French settlement: its flag stands just north of the words.
   const [fnx, fnz] = toWorld(FRENCH_NORTH_OUTPOST.u, FRENCH_NORTH_OUTPOST.v - 0.012)
   return {
@@ -158,7 +158,8 @@ export function territoryWords(): TerritoryWord[] {
   french.flag = A.french
   // Florida: the flag stands centred directly above the words on the peninsula below it.
   const florida = build(FLORIDA, A.spanish, -5, FLORIDA.height / 2 + 4, false, true)
-  // The northern outpost: the flag stands above its fort, and the words below the flag.
+  // The northern outpost: the flag now stands at the fort's bottom right corner, so the words
+  // keep their own anchor - they stay below the fort, not below the moved flag.
   const north = build(NORTH, A.north, 0, NORTH.height / 2 + 26, false, true)
   // The northern French settlement: its flag above, its words below.
   const frenchNorth = build(FRENCH_NORTH, A.frenchNorth, 0, FRENCH_NORTH.height / 2 + 14, false, true)

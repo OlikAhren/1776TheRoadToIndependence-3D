@@ -74,8 +74,10 @@ function colonistSpots(): [number, number, number][] {
   const rand = mulberry32(1777)
   const out: [number, number, number][] = []
   const places: [number, number][] = [
-    // Gulf coast settlement.
+    // Gulf coast settlement, strung along the "French and Spanish Settlements" lettering.
     [0.070, 0.820], [0.110, 0.828], [0.150, 0.824], [0.190, 0.830], [0.230, 0.824],
+    [0.090, 0.808], [0.130, 0.810], [0.170, 0.808], [0.210, 0.812], [0.245, 0.810],
+    [0.075, 0.833], [0.115, 0.834], [0.155, 0.832], [0.195, 0.834], [0.235, 0.832],
     // Northern French settlement, among the cabins.
     [0.255, 0.235], [0.295, 0.230], [0.320, 0.235], [0.360, 0.240], [0.285, 0.270], [0.330, 0.270],
   ]
@@ -307,8 +309,9 @@ function shipSpots() {
       az: moored ? 0 : 5 + rand() * 5,
     })
   }
-  // A British warship moored at the fishing settlement's dock, under the hurricane: it stays put.
-  addShip(-0.035, 0.866, 'navy', 14, true)
+  // A British warship moored at the end of the fishing settlement's dock, under the hurricane:
+  // it stays put. The dock's planks run east and end at u = -0.058 + 9.5/310.
+  addShip(-0.027, 0.866, 'navy', 14, true)
   // Two British warships off the east coast of Florida.
   addShip(0.600, 0.712, 'navy', 16)
   addShip(0.632, 0.746, 'navy', 26)
@@ -516,7 +519,7 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   // The company stops short of the eastern edge of the "BRITISH TERRITORY" lettering: the man
   // who stood beyond it was on the shore, in the water.
   pick(british, 0.44, 0.572, 0.86, 0.95, 14, 7)
-  pick(british, 0.790, 0.850, 0.165, 0.210, 28, 5)
+  pick(british, 0.780, 0.870, 0.155, 0.225, 36, 5)
   // Five more on the southern coast, far left towards the western range.
   pick(spanish, -0.28, -0.04, 0.78, 0.84, 5, 12)
   // Ten more around the fort, between the hurricane and the western mountains.

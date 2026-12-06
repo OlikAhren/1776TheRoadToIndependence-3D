@@ -499,17 +499,21 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
     if (britishPatrol.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 9)) return
     britishPatrol.push([x, rand() * Math.PI * 2, z])
   }
-  // The colony guns are gone; each state keeps a pair of redcoats standing together, with a
-  // third man beside them.
-  patrol(0.7016, 0.3740) // Massachusetts
-  patrol(0.7087, 0.3740) // Massachusetts, beside the first
-  patrol(0.6945, 0.3740) // Massachusetts, beside them
-  patrol(0.6260, 0.4560) // New Jersey
-  patrol(0.6325, 0.4560) // New Jersey, beside the first
-  patrol(0.6195, 0.4560) // New Jersey, beside them
-  patrol(0.5687, 0.3680) // New York
-  patrol(0.5758, 0.3680) // New York, beside the first
-  patrol(0.5616, 0.3680) // New York, beside them
+  // The colony guns are gone; each state has one more redcoat than before, and they stand
+  // shoulder to shoulder.
+  patrol(0.6945, 0.3740) // Massachusetts
+  patrol(0.6990, 0.3740) // Massachusetts
+  patrol(0.7035, 0.3740) // Massachusetts
+  patrol(0.7080, 0.3740) // Massachusetts
+  patrol(0.7125, 0.3740) // Massachusetts
+  patrol(0.6170, 0.4560) // New Jersey
+  patrol(0.6220, 0.4560) // New Jersey
+  patrol(0.6270, 0.4560) // New Jersey
+  patrol(0.5563, 0.3680) // New York
+  patrol(0.5608, 0.3680) // New York
+  patrol(0.5653, 0.3680) // New York
+  patrol(0.5698, 0.3680) // New York
+  patrol(0.5743, 0.3680) // New York
   return { spanish, french, british, britishPatrol }
 }
 

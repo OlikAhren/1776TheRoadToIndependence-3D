@@ -122,7 +122,7 @@ const FLORIDA = { key: 'british' as 'french' | 'spanish' | 'british' | 'north', 
 // The northern outpost, on the peninsula north-west of New Hampshire.
 const NORTH = { key: 'north' as 'french' | 'spanish' | 'british' | 'north', lines: ['BRITISH', 'TERRITORY'], px: 84, height: 16 }
 /** Where the northern outpost sits (sheet space): its fort, its flag and its lettering. */
-const NORTH_OUTPOST = { u: 0.650, v: 0.245 }
+const NORTH_OUTPOST = { u: 0.820, v: 0.190 }
 
 /**
  * The two territory words and the flags above them.

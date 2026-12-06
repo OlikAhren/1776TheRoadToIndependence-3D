@@ -313,12 +313,44 @@ function longhornSpots() {
     if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 11)) continue
     out.push([x, rand() * Math.PI * 2, z])
   }
-  // Seven cattle grazing on the Florida peninsula.
-  for (const [u, v] of [[0.428, 0.712], [0.437, 0.732], [0.421, 0.748], [0.433, 0.688], [0.418, 0.772], [0.440, 0.706], [0.424, 0.782]] as [number, number][]) {
+  // Five cattle grazing around the southern British fort in Florida.
+  for (const [u, v] of [[0.438, 0.874], [0.458, 0.868], [0.488, 0.874], [0.508, 0.880], [0.448, 0.886]] as [number, number][]) {
     if (!isLandAt(u, v) || inlandAt(u, v) < 4) continue
     const [x, z] = toWorld(u, v)
     if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 11)) continue
     out.push([x, rand() * Math.PI * 2, z])
+  }
+  return out
+}
+
+// ---------- Cannons ----------
+/** An iron cannon on a timber carriage with two wheels, barrel pointing north-west. */
+const CANNON_MATS = [std('#3a3e46'), std('#6b4a2c'), std('#2a2a2e')]
+function cannonGeo() {
+  const parts: Part[] = []; const add = mk(parts)
+  // barrel: a tapered cylinder lying along the z axis, raised at the breech
+  add(new THREE.CylinderGeometry(0.55, 0.85, 5.2, 10), 0, [0, 1.5, 0], [Math.PI / 2 - 0.12, 0, 0])
+  add(new THREE.SphereGeometry(0.9, 10, 8), 0, [0, 1.9, 2.4])
+  add(new THREE.CylinderGeometry(0.35, 0.35, 1.0, 8), 0, [0, 1.5, -2.4], [Math.PI / 2, 0, 0])
+  // carriage
+  add(new THREE.BoxGeometry(1.5, 0.5, 3.4), 1, [0, 0.95, 0.2])
+  add(new THREE.BoxGeometry(0.35, 0.9, 3.0), 1, [-0.85, 0.55, 0.2])
+  add(new THREE.BoxGeometry(0.35, 0.9, 3.0), 1, [0.85, 0.55, 0.2])
+  // wheels
+  for (const sx of [-1, 1]) {
+    add(new THREE.CylinderGeometry(1.05, 1.05, 0.28, 12), 2, [sx * 1.15, 1.05, 0.6], [0, 0, Math.PI / 2])
+    add(new THREE.CylinderGeometry(0.22, 0.22, 0.5, 8), 1, [sx * 1.15, 1.05, 0.6], [0, 0, Math.PI / 2])
+  }
+  return mergePerMaterial(parts, CANNON_MATS.length)
+}
+
+/** One cannon in each of the three colonies that keep a British garrison. */
+function cannonSpots(): { x: number; z: number; yaw: number }[] {
+  const out: { x: number; z: number; yaw: number }[] = []
+  for (const [u, v] of [[0.703, 0.374], [0.626, 0.456], [0.5675, 0.368]] as [number, number][]) {
+    if (!isLandAt(u, v) || inlandAt(u, v) < 4) continue
+    const [x, z] = toWorld(u, v)
+    out.push({ x, z, yaw: 0.6 })
   }
   return out
 }
@@ -341,7 +373,7 @@ function fortGeo() {
  *  "Spanish Territory" lettering. */
 function fortSpots() {
   const out: [number, number, number][] = []
-  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.270, 0.828], [0.650, 0.245]]
+  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.270, 0.828], [0.820, 0.190]]
   for (const [u, v] of places) {
     // West of the sheet (u < 0) the land is Mexico, which the mask does not cover: test the real
     // Gulf-coast ring there, or the fort would be dropped as "water".
@@ -434,7 +466,7 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   // "British Territory" lettering, twelve more up the peninsula, and eight at the northern
   // fort. Each pick() tops the list up to its target, so the targets must rise.
   pick(british, 0.44, 0.58, 0.86, 0.95, 14, 7)
-  pick(british, 0.630, 0.700, 0.215, 0.262, 22, 5)
+  pick(british, 0.795, 0.845, 0.170, 0.205, 22, 5)
   // Five more on the southern coast, far left towards the western range.
   pick(spanish, -0.28, -0.04, 0.78, 0.84, 5, 12)
   // Ten more around the fort, between the hurricane and the western mountains.
@@ -453,16 +485,19 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
     if (britishPatrol.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 9)) return
     britishPatrol.push([x, rand() * Math.PI * 2, z])
   }
-  patrol(0.700, 0.370) // Massachusetts
-  patrol(0.712, 0.378) // Massachusetts
-  patrol(0.694, 0.362) // Massachusetts
-  patrol(0.706, 0.386) // Massachusetts
-  patrol(0.620, 0.462) // New Jersey
-  patrol(0.632, 0.450) // New Jersey
-  patrol(0.560, 0.360) // New York
-  patrol(0.575, 0.365) // New York
-  patrol(0.550, 0.372) // New York
-  patrol(0.585, 0.378) // New York
+  // Massachusetts: four men round a cannon.
+  patrol(0.687, 0.366) // Massachusetts
+  patrol(0.719, 0.382) // Massachusetts
+  patrol(0.703, 0.364) // Massachusetts
+  patrol(0.703, 0.384) // Massachusetts
+  // New Jersey: two men round a cannon.
+  patrol(0.610, 0.448) // New Jersey
+  patrol(0.642, 0.464) // New Jersey
+  // New York: four men round a cannon.
+  patrol(0.551, 0.360) // New York
+  patrol(0.584, 0.376) // New York
+  patrol(0.567, 0.358) // New York
+  patrol(0.567, 0.378) // New York
   return { spanish, french, british, britishPatrol }
 }
 
@@ -526,6 +561,7 @@ export default function Props() {
     const { natives, buffalo } = frontierSpots()
     return {
       natGeo: nativeGeo(), bufGeo: buffaloGeo(), navyGeo: shipGeo(true), merGeo: shipGeo(false),
+      cannonGeo: cannonGeo(), cannonAnchors: cannonSpots(),
       pirateGeo: pirateShipGeo(),
       natAnchors: natives, bufAnchors: buffalo, ships: shipSpots(),
       gatGeo: gatorGeo(), gatAnchors: gatorSpots(),
@@ -621,6 +657,21 @@ export default function Props() {
       {data.soldierGeo.map((g, m) => <instancedMesh key={'fr' + m} ref={(r) => { frRefs.current[m] = r }} args={[g, SOLDIER_MATS_FRENCH[m], data.soldierAnchors.french.length]} castShadow frustumCulled={false} />)}
       {data.soldierGeo.map((g, m) => <instancedMesh key={'br' + m} ref={(r) => { brRefs.current[m] = r }} args={[g, SOLDIER_MATS_BRITISH[m], data.soldierAnchors.british.length]} castShadow frustumCulled={false} />)}
       {data.soldierGeo.map((g, m) => <instancedMesh key={'bp' + m} ref={(r) => { brPatrolRefs.current[m] = r }} args={[g, SOLDIER_MATS_BRITISH[m], data.soldierAnchors.britishPatrol.length]} castShadow frustumCulled={false} />)}
+      {data.cannonGeo.map((g, m) => (
+        <instancedMesh key={'cn' + m} args={[g, CANNON_MATS[m], data.cannonAnchors.length]} castShadow frustumCulled={false}
+          ref={(mesh) => {
+            if (!mesh) return
+            data.cannonAnchors.forEach((c, i) => {
+              const o = tmp.o
+              o.position.set(c.x, heightAtXZ(c.x, c.z) - 0.1, c.z)
+              o.rotation.set(0, c.yaw, 0)
+              o.scale.setScalar(1)
+              o.updateMatrix()
+              mesh.setMatrixAt(i, o.matrix)
+            })
+            mesh.instanceMatrix.needsUpdate = true
+          }} />
+      ))}
       {data.navyGeo.map((g, m) => <instancedMesh key={'n' + m} ref={(r) => { navyRefs.current[m] = r }} args={[g, SHIP_MATS[m], navy.length]} castShadow frustumCulled={false} />)}
       {data.merGeo.map((g, m) => <instancedMesh key={'m' + m} ref={(r) => { merRefs.current[m] = r }} args={[g, SHIP_MATS[m], mer.length]} castShadow frustumCulled={false} />)}
       {data.pirateGeo.map((g, m) => <instancedMesh key={'p' + m} ref={(r) => { pirateRefs.current[m] = r }} args={[g, PIRATE_MATS[m], pirates.length]} castShadow frustumCulled={false} />)}

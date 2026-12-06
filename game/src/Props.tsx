@@ -485,7 +485,9 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   // British redcoats hold Florida, which is British territory: a full company around the
   // "British Territory" lettering, twelve more up the peninsula, and eight at the northern
   // fort. Each pick() tops the list up to its target, so the targets must rise.
-  pick(british, 0.44, 0.58, 0.86, 0.95, 14, 7)
+  // The company stops short of the eastern edge of the "BRITISH TERRITORY" lettering: the man
+  // who stood beyond it was on the shore, in the water.
+  pick(british, 0.44, 0.572, 0.86, 0.95, 14, 7)
   pick(british, 0.795, 0.845, 0.170, 0.205, 22, 5)
   // Five more on the southern coast, far left towards the western range.
   pick(spanish, -0.28, -0.04, 0.78, 0.84, 5, 12)

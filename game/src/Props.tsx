@@ -51,6 +51,35 @@ function buffaloGeo() {
   add(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 4), 1, [-1.4, 1.1, 0])
   return mergePerMaterial(parts, BUF_MATS.length)
 }
+// ---------- Colonists ----------
+// Settlers in plain homespun, walking about the Gulf-coast settlements.
+const COLONIST_MATS = [std('#6d5a3a'), std('#c8a27a'), std('#3f3a2c'), std('#8a4b38')]
+function colonistGeo() {
+  const parts: Part[] = []; const add = mk(parts)
+  add(new THREE.CylinderGeometry(0.2, 0.16, 1.1, 6), 0, [-0.14, 0.55, 0])
+  add(new THREE.CylinderGeometry(0.2, 0.16, 1.1, 6), 0, [0.14, 0.55, 0])
+  add(new THREE.CylinderGeometry(0.34, 0.28, 1.0, 8), 1, [0, 1.6, 0])   // coat
+  add(new THREE.SphereGeometry(0.24, 8, 6), 1, [0, 2.3, 0])            // head
+  add(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 8), 2, [0, 2.48, 0])   // hat brim
+  add(new THREE.CylinderGeometry(0.2, 0.22, 0.3, 8), 2, [0, 2.62, 0])
+  add(new THREE.BoxGeometry(0.5, 0.35, 0.3), 3, [0, 1.5, 0.2])          // bundle in the arms
+  return mergePerMaterial(parts, COLONIST_MATS.length)
+}
+
+/** Five colonists walking about on the Gulf coast, below the "French and Spanish Settlements"
+ *  lettering, where their two cabins stand. */
+function colonistSpots(): [number, number, number][] {
+  const rand = mulberry32(1777)
+  const out: [number, number, number][] = []
+  const places: [number, number][] = [[0.070, 0.820], [0.110, 0.828], [0.150, 0.824], [0.190, 0.830], [0.230, 0.824]]
+  for (const [u, v] of places) {
+    if (!isLandAt(u, v) || inlandAt(u, v) < 6) continue
+    const [x, z] = toWorld(u, v)
+    out.push([x, rand() * Math.PI * 2, z])
+  }
+  return out
+}
+
 // ---------- Alligators ----------
 // A few alligators in the Florida swamps: a long body, a blunt head, a tapering tail and four legs.
 const GATOR_MATS = [std('#3f4a2c'), std('#2c3420'), std('#59613c')]
@@ -480,7 +509,7 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   // The company stops short of the eastern edge of the "BRITISH TERRITORY" lettering: the man
   // who stood beyond it was on the shore, in the water.
   pick(british, 0.44, 0.572, 0.86, 0.95, 14, 7)
-  pick(british, 0.795, 0.845, 0.170, 0.205, 22, 5)
+  pick(british, 0.790, 0.850, 0.165, 0.210, 28, 5)
   // Five more on the southern coast, far left towards the western range.
   pick(spanish, -0.28, -0.04, 0.78, 0.84, 5, 12)
   // Ten more around the fort, between the hurricane and the western mountains.
@@ -577,6 +606,7 @@ export default function Props() {
     const { natives, buffalo } = frontierSpots()
     return {
       natGeo: nativeGeo(), bufGeo: buffaloGeo(), navyGeo: shipGeo(true), merGeo: shipGeo(false),
+      colGeo: colonistGeo(), colAnchors: colonistSpots(),
       cannonGeo: cannonGeo(), cannonAnchors: cannonSpots(),
       pirateGeo: pirateShipGeo(),
       natAnchors: natives, bufAnchors: buffalo, ships: shipSpots(),
@@ -593,7 +623,8 @@ export default function Props() {
   const pirates = data.ships.filter((s) => s.kind === 'pirate')
   const navyRefs = useRef<(THREE.InstancedMesh | null)[]>([]), merRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const pirateRefs = useRef<(THREE.InstancedMesh | null)[]>([])
-  const natRefs = useRef<(THREE.InstancedMesh | null)[]>([]), bufRefs = useRef<(THREE.InstancedMesh | null)[]>([])
+  const natRefs = useRef<(THREE.InstancedMesh | null)[]>([])
+  const colRefs = useRef<(THREE.InstancedMesh | null)[]>([]), bufRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const solRefs = useRef<(THREE.InstancedMesh | null)[]>([]), frRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const brRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const brPatrolRefs = useRef<(THREE.InstancedMesh | null)[]>([])
@@ -641,6 +672,8 @@ export default function Props() {
       for (const mesh of refs) if (mesh) mesh.instanceMatrix.needsUpdate = true
     }
     wander(natRefs.current, data.natAnchors, 1.5, WALK, 5)
+    // The colonists walk about their settlements.
+    wander(colRefs.current, data.colAnchors, 1.0, WALK * 0.45, 4.5)
     wander(bufRefs.current, data.bufAnchors, 1.5, WALK, 5)
     // The foot soldiers patrol: Spanish in Florida and on the far southern coast, French west of
     // the "French Territory" lettering.
@@ -659,6 +692,7 @@ export default function Props() {
   return (
     <group>
       {data.natGeo.map((g, m) => <instancedMesh key={'na' + m} ref={(r) => { natRefs.current[m] = r }} args={[g, NAT_MATS[m], data.natAnchors.length]} castShadow frustumCulled={false} />)}
+      {data.colGeo.map((g, m) => <instancedMesh key={'co' + m} ref={(r) => { colRefs.current[m] = r }} args={[g, COLONIST_MATS[m], data.colAnchors.length]} castShadow frustumCulled={false} />)}
       {data.bufGeo.map((g, m) => <instancedMesh key={'bf' + m} ref={(r) => { bufRefs.current[m] = r }} args={[g, BUF_MATS[m], data.bufAnchors.length]} castShadow frustumCulled={false} />)}
       {data.gatGeo.map((g, m) => <instancedMesh key={'ga' + m} ref={(r) => { gatRefs.current[m] = r }} args={[g, GATOR_MATS[m], data.gatAnchors.length]} castShadow frustumCulled={false} />)}
       {useInstances(data.fortGeo, FORT_MATS, data.fortAnchors.map(([x, yaw, z]) => {

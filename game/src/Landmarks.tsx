@@ -557,7 +557,7 @@ export default function Landmarks() {
       <BoatDock u={0.800} v={0.385} />
       <RumShip u={0.848} v={0.383} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
-      <CubaIsland u={0.600} v={0.975} />
+      <CubaIsland u={0.635} v={0.982} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}
       <BahamasIslands u={0.700} v={0.935} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}

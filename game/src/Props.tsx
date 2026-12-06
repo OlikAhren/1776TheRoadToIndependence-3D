@@ -356,9 +356,9 @@ function cannonSpots(): { x: number; z: number; yaw: number }[] {
     const [x, z] = toWorld(u, v)
     out.push({ x, z, yaw: 0.6 })
   }
-  // Two cannon flanking every fort, on the ground beside it.
+  // Three cannon round every fort: one to each side and one below, well clear of the walls.
   for (const [fu, fv] of FORT_PLACES) {
-    for (const [du, dv, yaw] of [[-0.020, 0, 0.9], [0.020, 0, -0.9]] as [number, number, number][]) {
+    for (const [du, dv, yaw] of [[-0.030, 0, 0.9], [0.030, 0, -0.9], [0, 0.014, 0]] as [number, number, number][]) {
       const u = fu + du, v = fv + dv
       const onLand = u < 0 ? isLandAnywhere(u, v) : isLandAt(u, v)
       if (!onLand) continue
@@ -502,19 +502,17 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
     if (britishPatrol.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 9)) return
     britishPatrol.push([x, rand() * Math.PI * 2, z])
   }
-  // Massachusetts: four men round a cannon.
-  patrol(0.687, 0.366) // Massachusetts
-  patrol(0.719, 0.382) // Massachusetts
-  patrol(0.703, 0.364) // Massachusetts
-  patrol(0.703, 0.384) // Massachusetts
-  // New Jersey: two men round a cannon.
-  patrol(0.610, 0.448) // New Jersey
-  patrol(0.642, 0.464) // New Jersey
-  // New York: four men round a cannon.
-  patrol(0.551, 0.360) // New York
-  patrol(0.584, 0.376) // New York
-  patrol(0.567, 0.358) // New York
-  patrol(0.567, 0.378) // New York
+  // Each man stands right beside his colony's cannon (the cannon itself is at these points).
+  patrol(0.7143, 0.3740) // Massachusetts, east of the gun
+  patrol(0.6917, 0.3740) // Massachusetts, west of the gun
+  patrol(0.7030, 0.3788) // Massachusetts, in front of the gun
+  patrol(0.7030, 0.3692) // Massachusetts, behind the gun
+  patrol(0.6340, 0.4594) // New Jersey, east of the gun
+  patrol(0.6180, 0.4526) // New Jersey, west of the gun
+  patrol(0.5788, 0.3680) // New York, east of the gun
+  patrol(0.5562, 0.3680) // New York, west of the gun
+  patrol(0.5675, 0.3728) // New York, in front of the gun
+  patrol(0.5675, 0.3632) // New York, behind the gun
   return { spanish, french, british, britishPatrol }
 }
 

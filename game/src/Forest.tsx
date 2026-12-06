@@ -135,6 +135,8 @@ export default function Forest({ count = TREE_COUNT }: { count?: number }) {
       if (Math.abs(u - 0.365) < 0.030 && Math.abs(v - 0.775) < 0.014) continue
       // No tree growing right beside the horse and buggy in Pennsylvania.
       if (Math.hypot(u - 0.559, v - 0.442) < 0.012) continue
+      // No trees on the northern British fort, its cannon or its lettering.
+      if (u > 0.775 && u < 0.895 && v > 0.160 && v < 0.245) continue
       // The lone tree at the bottom of New Hampshire is gone.
       {
         const [tu, tv] = [u, v]

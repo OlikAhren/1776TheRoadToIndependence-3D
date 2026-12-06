@@ -429,6 +429,39 @@ function IndustrialMill({ u, v, scale = 1 }: { u: number; v: number; scale?: num
 
 
 
+
+/**
+ * A soft, puffy cloud: a few overlapping flattened spheres of pale cloud colour, drifting
+ * slowly over the land or the sea.
+ */
+function Cloud({ u, v, height = 46, scale = 1, drift = 0 }: { u: number; v: number; height?: number; scale?: number; drift?: number }) {
+  const [x, z] = toWorld(u, v)
+  const ref = useRef<THREE.Group>(null)
+  useFrame((st) => {
+    if (ref.current) {
+      ref.current.position.x = x + Math.sin(st.clock.elapsedTime * 0.03 + drift) * 9
+    }
+  })
+  const puffs: [number, number, number, number][] = [
+    [0, 0, 0, 1.0],
+    [-7, 1.4, 1.2, 0.78],
+    [6.5, 1.0, -0.8, 0.72],
+    [-13, 0.2, 2.4, 0.52],
+    [12, -0.4, 1.8, 0.5],
+    [1.5, 3.2, -1.4, 0.46],
+  ]
+  return (
+    <group ref={ref} position={[x, height, z]} scale={scale}>
+      {puffs.map(([px, py, pz, r], i) => (
+        <mesh key={i} position={[px, py, pz]} castShadow={false}>
+          <sphereGeometry args={[8 * r, 12, 9]} />
+          <meshStandardMaterial color="#f2f4f6" transparent opacity={0.9} roughness={1} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 /**
  * Cuba, drawn as an island sprite on the sea south-east of Florida: a flat card lying on the
  * water, inked in the style of the old chart (a slim crescent, thick in the west, tapering to a
@@ -643,13 +676,27 @@ export default function Landmarks() {
       <LogCabin u={0.265} v={0.310} rot={0.35} />
       <LogCabin u={0.300} v={0.315} rot={-0.35} />
       <LogCabin u={0.335} v={0.305} rot={0.15} />
+      {/* Clouds far out west, past the colonies and south of the Great Lakes. */}
+      <Cloud u={-0.215} v={0.505} height={52} scale={1.1} drift={0.4} />
+      <Cloud u={-0.140} v={0.560} height={62} scale={0.9} drift={1.9} />
+      <Cloud u={-0.060} v={0.480} height={48} scale={1.25} drift={3.1} />
+      <Cloud u={-0.235} v={0.585} height={70} scale={0.8} drift={4.6} />
+      <Cloud u={-0.095} v={0.640} height={58} scale={1.0} drift={5.4} />
+      <Cloud u={0.010} v={0.520} height={66} scale={0.95} drift={2.2} />
+      {/* Clouds over the Atlantic, to the right of the "ATLANTIC OCEAN" words. */}
+      <Cloud u={0.925} v={0.260} height={58} scale={1.1} drift={0.8} />
+      <Cloud u={0.960} v={0.430} height={64} scale={0.9} drift={2.6} />
+      <Cloud u={0.935} v={0.610} height={54} scale={1.2} drift={4.2} />
+      <Cloud u={0.970} v={0.760} height={68} scale={0.85} drift={5.8} />
+      <Cloud u={0.915} v={0.870} height={60} scale={1.05} drift={3.4} />
+      <Cloud u={0.950} v={0.140} height={72} scale={0.95} drift={1.3} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
       <CubaIsland u={0.635} v={0.995} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}
       <BahamasIslands u={0.700} v={0.935} />
       {/* A British flag flying over the Bahamas, waving like the rest. It sits on the island
           chain itself: the Bahamas lie at u 0.700, v 0.935, which is world x 62, z 316. */}
-      <WavingFlag kind="gb" x={62} y={WATER_Y + 0.12} z={316} scale={1.4} phase={2.4} />
+      <WavingFlag kind="gb" x={62} y={WATER_Y + 0.12} z={316} scale={0.9} phase={2.4} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
       <SpanishTerritoryLabel u={-0.205} v={0.852} />
       {/* A little church at the bottom-left of Pennsylvania. */}

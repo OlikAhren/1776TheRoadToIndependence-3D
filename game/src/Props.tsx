@@ -538,7 +538,10 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   const patrol = (u: number, v: number) => {
     if (!isLandAt(u, v) || inlandAt(u, v) < 4) return
     const [x, z] = toWorld(u, v)
-    if (britishPatrol.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 9)) return
+    // Only a shoulder-width apart: the ranks stand shoulder to shoulder, so the spacing
+    // rule must be small (it used to be 9 units, which silently dropped every man but the
+    // first in each rank).
+    if (britishPatrol.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 1.2)) return
     britishPatrol.push([x, rand() * Math.PI * 2, z])
   }
   // The colony guns are gone; each state has one more redcoat than before, and they stand
@@ -560,8 +563,8 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   patrol(0.6280, 0.5260) // Maryland dock
   patrol(0.7800, 0.3810) // Rhode Island dock
   patrol(0.6380, 0.6360) // North Carolina dock
-  // One more redcoat just below the Rhode Island state house.
-  patrol(0.7650, 0.3860)
+  // One more redcoat just below the Rhode Island state house, next to the dock.
+  patrol(0.7660, 0.3860)
   return { spanish, french, british, britishPatrol }
 }
 

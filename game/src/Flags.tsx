@@ -10,7 +10,7 @@ import { britRibbon } from './britRibbon'
 
 const POLE_H = 11, CLOTH_W = 8, CLOTH_H = 5
 
-function flagTexture(kind: 'gb' | 'fr' | 'es') {
+function flagTexture(kind: 'gb' | 'fr' | 'es' | 'tribal') {
   const c = document.createElement('canvas'); c.width = 240; c.height = 150
   const g = c.getContext('2d')!
   if (kind === 'fr') {
@@ -18,6 +18,35 @@ function flagTexture(kind: 'gb' | 'fr' | 'es') {
   } else if (kind === 'es') {
     g.fillStyle = '#c8202c'; g.fillRect(0, 0, 240, 150); g.fillStyle = '#f2c21a'; g.fillRect(0, 38, 240, 74)
     g.fillStyle = '#8a3a2a'; g.fillRect(40, 56, 24, 38)
+  } else if (kind === 'tribal') {
+    // A tribal banner, not an empire's colours: dressed hide with painted bands and a feather.
+    const grad = g.createLinearGradient(0, 0, 0, 150)
+    grad.addColorStop(0, '#cfae7c'); grad.addColorStop(0.5, '#bd9461'); grad.addColorStop(1, '#a87c4b')
+    g.fillStyle = grad; g.fillRect(0, 0, 240, 150)
+    // Dark bands top and bottom, the way a painted hide is finished.
+    g.fillStyle = '#4a3520'; g.fillRect(0, 0, 240, 13); g.fillRect(0, 137, 240, 13)
+    // Small painted triangles along the bands.
+    g.fillStyle = '#e6d6b4'
+    for (let x = 10; x < 240; x += 28) {
+      g.beginPath(); g.moveTo(x, 13); g.lineTo(x + 9, 13); g.lineTo(x + 4.5, 24); g.closePath(); g.fill()
+      g.beginPath(); g.moveTo(x, 137); g.lineTo(x + 9, 137); g.lineTo(x + 4.5, 126); g.closePath(); g.fill()
+    }
+    // The feather, painted on the cloth: a dark plume with pale barbs and a pale shaft.
+    g.save(); g.translate(120, 76); g.rotate(-0.5)
+    g.fillStyle = '#6b4a2c'
+    g.beginPath(); g.moveTo(0, 62); g.quadraticCurveTo(-30, 0, 0, -62); g.quadraticCurveTo(30, 0, 0, 62); g.closePath(); g.fill()
+    g.strokeStyle = '#c9ab7c'; g.lineWidth = 2
+    for (let i = -50; i <= 50; i += 12) {
+      g.beginPath(); g.moveTo(0, i); g.lineTo(-14, i - 8); g.stroke()
+      g.beginPath(); g.moveTo(0, i); g.lineTo(14, i - 8); g.stroke()
+    }
+    g.strokeStyle = '#f4ead2'; g.lineWidth = 5
+    g.beginPath(); g.moveTo(0, 64); g.quadraticCurveTo(-7, 0, 0, -64); g.stroke()
+    g.restore()
+    // Two painted dots at the hoist, the way the banner is marked.
+    g.fillStyle = '#4a3520'
+    g.beginPath(); g.arc(26, 60, 7, 0, Math.PI * 2); g.fill()
+    g.beginPath(); g.arc(26, 92, 7, 0, Math.PI * 2); g.fill()
   } else {
     g.fillStyle = '#1b2f6e'; g.fillRect(0, 0, 240, 150)
     g.strokeStyle = '#f4f1e8'; g.lineWidth = 30; g.beginPath(); g.moveTo(0, 0); g.lineTo(240, 150); g.moveTo(240, 0); g.lineTo(0, 150); g.stroke()
@@ -80,23 +109,6 @@ export function WavingFlag({
   )
 }
 
-/** A single feather, drawn on a canvas: a pale plume with a darker shaft. */
-function featherTexture() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 256
-  const g = c.getContext('2d')!
-  g.fillStyle = '#f0e7d2'
-  g.beginPath()
-  g.moveTo(64, 246)
-  g.quadraticCurveTo(14, 150, 62, 14)
-  g.quadraticCurveTo(116, 150, 64, 246)
-  g.closePath()
-  g.fill()
-  g.strokeStyle = '#b99a63'
-  g.lineWidth = 5
-  g.beginPath(); g.moveTo(64, 248); g.quadraticCurveTo(56, 130, 64, 12); g.stroke()
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
-}
-
 export default function Flags() {
   const { flags, timeU } = useMemo(() => {
     const A = flagAnchors()
@@ -106,17 +118,18 @@ export default function Flags() {
     const { x: nx, z: nz } = A.north
     const { x: fnx, z: fnz } = A.frenchNorth
     const timeU = { value: 0 }
-    const mk = (kind: 'gb' | 'fr' | 'es', x: number, z: number, phase: number, feather = false) => {
+    const mk = (kind: 'gb' | 'fr' | 'es' | 'tribal', x: number, z: number, phase: number) => {
       const mat = new THREE.ShaderMaterial({ uniforms: { uTime: timeU, uPhase: { value: phase }, uMap: { value: flagTexture(kind) } }, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide })
       const geo = new THREE.PlaneGeometry(CLOTH_W, CLOTH_H, 16, 6); geo.translate(CLOTH_W / 2, 0, 0)
-      return { x, z, y: heightAtXZ(x, z), mat, geo, feather }
+      return { x, z, y: heightAtXZ(x, z), mat, geo }
     }
     // The fourth flag stands with the "French and Spanish Settlements" lettering: a Spanish
     // flag, waving like the one in Florida, at the west end of those words.
     // Six flags: British along the Appalachians, British over Florida, British at the northern
     // outpost, French on the Gulf coast, and the two Spanish flags.
-    // The feathered flag: the same cloth and the same size as the British flag, standing well to
-    // the far left of it, out in the open country west of the "British Territory" lettering.
+    // The tribal banner: a painted hide banner with a feather on the cloth, not an empire's
+    // colours. It stands well to the far left of the British flag, out in the open country
+    // west of the "British Territory" lettering.
     const R = britRibbon()
     let ffx = bx + R.nx * 44, ffz = bz + R.nz * 44
     for (let k = 0; k < 40; k++) {
@@ -124,7 +137,7 @@ export default function Flags() {
       if (isLandAt(fu, fv)) break
       ffx -= R.nx * 1.5; ffz -= R.nz * 1.5
     }
-    const featherFlag = mk('gb', ffx, ffz, 1.6, true)
+    const featherFlag = mk('tribal', ffx, ffz, 1.6)
     return {
       flags: [mk('gb', bx, bz, 0), mk('fr', fx, fz, 2), mk('gb', sx, sz, 4), mk('es', gx, gz, 5.5), mk('es', wx, wz, 1.2), mk('gb', nx, nz, 3.3), mk('fr', fnx, fnz, 2.7), featherFlag],
       timeU,
@@ -132,7 +145,6 @@ export default function Flags() {
   }, [])
   useFrame((s) => { timeU.value = s.clock.elapsedTime })
   void toSheet
-  const feather = useMemo(() => featherTexture(), [])
   return (
     <group>
       {flags.map((f, i) => (
@@ -141,13 +153,6 @@ export default function Flags() {
           <mesh position={[0, POLE_H / 2 - 1.2, 0]} castShadow><cylinderGeometry args={[0.18, 0.24, POLE_H + 2.4, 6]} /><meshStandardMaterial color="#4a3422" roughness={0.9} /></mesh>
           <mesh position={[0, POLE_H + 1.2, 0]}><sphereGeometry args={[0.35, 8, 6]} /><meshStandardMaterial color="#d9a82a" metalness={0.6} roughness={0.35} /></mesh>
           <mesh position={[0.18, POLE_H - CLOTH_H / 2 - 0.4, 0]} geometry={f.geo} material={f.mat} frustumCulled={false} />
-          {/* The feather, tied to the top of the pole, on the flag far to the west. */}
-          {f.feather && (
-            <mesh position={[0.55, POLE_H + 3.6, 0]} rotation={[0, 0.2, -0.22]}>
-              <planeGeometry args={[3.4, 7.4]} />
-              <meshBasicMaterial map={feather} transparent side={THREE.DoubleSide} depthWrite={false} />
-            </mesh>
-          )}
         </group>
       ))}
     </group>

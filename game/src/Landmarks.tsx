@@ -613,7 +613,6 @@ export default function Landmarks() {
       <LogCabin u={-0.129} v={0.836} rot={-0.3} />
       <LogCabin u={-0.151} v={0.850} rot={0.1} />
       <LogCabin u={-0.174} v={0.828} rot={0.5} />
-      <LogCabin u={-0.196} v={0.844} rot={-0.45} />
       {/* More cabins scattered along the coast to the west of the Spanish fort. */}
       <LogCabin u={-0.330} v={0.855} rot={0.35} />
       <LogCabin u={-0.351} v={0.845} rot={-0.2} />

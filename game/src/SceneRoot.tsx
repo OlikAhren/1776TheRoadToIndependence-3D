@@ -54,10 +54,11 @@ const MIN_DIST = 35
 // The ground band is [z - BAND_N d, z + BAND_S d] around the camera target's z; offset the target
 // so Pennsylvania sits at the middle of the frame rather than at the band's far edge.
 const TARGET0 = new THREE.Vector3(PA_X, 0, PA_Z)
-const PAN_X = 150 // horizontal pan limit either side of the colonies' centre, world units (wide enough to reach the western continent)
+const PAN_W = 150 // horizontal pan limit west of the colonies' centre, world units (wide enough to reach the western continent)
+const PAN_E = 320 // and east of it: the open Atlantic carries the cloud groups right out to the horizon
 // The visible band may reach this far past the colonies: some western land and the north-east
 // shore up north, and Florida and the Gulf in the south, but not acres of blank water or terrain.
-const EDGE_N = 140, EDGE_S = 150 // more room above New Hampshire (scroll further north); the bottom reaches a little past Florida, down to Cuba
+const EDGE_N = 140, EDGE_S = 165 // more room above New Hampshire (scroll further north); the bottom reaches a little past Florida, down past Cuba to the names under the islands
 
 /** Keeps the pan inside the colonies; re-clamps after every control change and resize. */
 function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl | null> }) {
@@ -78,10 +79,10 @@ function PanLimiter({ controls }: { controls: React.RefObject<OrbitControlsImpl 
     const zLo = COL_Z0 - EDGE_N + BAND_N * dist
     const zHi = COL_Z1 + EDGE_S - BAND_S * dist
     const tz = zLo > zHi ? (COL_Z0 - EDGE_N + COL_Z1 + EDGE_S) / 2 : THREE.MathUtils.clamp(c.target.z, zLo, zHi)
-    // X: the thirteen colonies stay roughly centred: the view centre may move at most PAN_X (150)
-    // world units either side of their centre.
+    // X: the thirteen colonies stay roughly centred: the view centre may move at most PAN_W
+    // world units west of their centre, and much further east, out over the Atlantic.
     const cx = (COL_X0 + COL_X1) / 2
-    const tx = THREE.MathUtils.clamp(c.target.x, cx - PAN_X, cx + PAN_X)
+    const tx = THREE.MathUtils.clamp(c.target.x, cx - PAN_W, cx + PAN_E)
     const dx = tx - c.target.x, dz = tz - c.target.z
     if (dx !== 0 || dz !== 0) {
       c.target.x = tx; c.target.z = tz

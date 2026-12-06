@@ -619,6 +619,69 @@ function SpanishTerritoryLabel({ u, v }: { u: number; v: number }) {
   )
 }
 
+/**
+ * A small white place-name lying on the water just below an island sprite. The letters are
+ * white with a soft dark halo, so they read over the blue sea without covering anything.
+ */
+function SeaPlaceLabel({ x, z, text, size = 4.6 }: { x: number; z: number; text: string; size?: number }) {
+  const { tex, aspect } = useMemo(() => {
+    const px = 72
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')!
+    const font = `${px}px Georgia, "Times New Roman", serif`
+    ctx.font = font
+    const w = Math.ceil(ctx.measureText(text).width) + 28
+    const h = Math.ceil(px * 1.4)
+    canvas.width = w; canvas.height = h
+    ctx.font = font
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.shadowColor = 'rgba(8,20,32,0.85)'
+    ctx.shadowBlur = 9
+    ctx.fillStyle = '#ffffff'
+    ctx.fillText(text, w / 2, h / 2)
+    const t = new THREE.CanvasTexture(canvas)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 8
+    return { tex: t, aspect: w / h }
+  }, [text])
+  const height = size
+  const width = height * aspect
+  return (
+    <mesh position={[x, WATER_Y + 0.18, z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={5}>
+      <planeGeometry args={[width, height]} />
+      <meshBasicMaterial map={tex} transparent depthWrite={false} depthTest={false} toneMapped={false} />
+    </mesh>
+  )
+}
+
+/**
+ * A small keg of gunpowder: a squat wooden barrel with two iron hoops, standing on the
+ * island card. Used for the pair of kegs left on the Bahamas chain.
+ */
+function PowderKeg({ x, z, rot = 0 }: { x: number; z: number; rot?: number }) {
+  return (
+    <group position={[x, WATER_Y + 0.12, z]} rotation={[0, rot, 0]}>
+      <mesh position={[0, 1.4, 0]} castShadow>
+        <cylinderGeometry args={[1.15, 1.05, 2.8, 12]} />
+        <meshStandardMaterial color="#7a5633" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.55, 0]} castShadow>
+        <cylinderGeometry args={[1.18, 1.18, 0.3, 12]} />
+        <meshStandardMaterial color="#3a2f28" roughness={0.6} metalness={0.4} />
+      </mesh>
+      <mesh position={[0, 2.25, 0]} castShadow>
+        <cylinderGeometry args={[1.18, 1.18, 0.3, 12]} />
+        <meshStandardMaterial color="#3a2f28" roughness={0.6} metalness={0.4} />
+      </mesh>
+      <mesh position={[0, 2.84, 0]}>
+        <cylinderGeometry args={[1.0, 1.0, 0.14, 12]} />
+        <meshStandardMaterial color="#8a6a3f" roughness={0.9} />
+      </mesh>
+    </group>
+  )
+}
+
 export default function Landmarks() {
   return (
     <group>
@@ -731,9 +794,16 @@ export default function Landmarks() {
       <CubaIsland u={0.635} v={0.995} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}
       <BahamasIslands u={0.700} v={0.935} />
+      {/* Their name, in small white letters on the water just below the chain. */}
+      <SeaPlaceLabel x={62} z={326} text="The Bahamas" />
+      {/* Cuba's name, in small white letters on the water just below the island. */}
+      <SeaPlaceLabel x={42} z={369} text="Cuba" />
       {/* A British flag flying over the Bahamas, waving like the rest. It sits on the island
           chain itself: the Bahamas lie at u 0.700, v 0.935, which is world x 62, z 316. */}
       <WavingFlag kind="gb" x={62} y={WATER_Y + 0.12} z={316} scale={0.9} phase={2.4} />
+      {/* Two kegs of gunpowder on the western isles of the chain, left of the flag. */}
+      <PowderKeg x={51.5} z={313.3} rot={0.3} />
+      <PowderKeg x={54.8} z={316.2} rot={-0.5} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
       <SpanishTerritoryLabel u={-0.205} v={0.852} />
       {/* A little church at the bottom-left of Pennsylvania. */}

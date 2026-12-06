@@ -344,13 +344,27 @@ function cannonGeo() {
   return mergePerMaterial(parts, CANNON_MATS.length)
 }
 
-/** One cannon in each of the three colonies that keep a British garrison. */
+/**
+ * Cannons: one in each of the three colonies that keep a British garrison, plus two flanking
+ * each of the four military forts.
+ */
 function cannonSpots(): { x: number; z: number; yaw: number }[] {
   const out: { x: number; z: number; yaw: number }[] = []
+  // The garrison pieces, one per colony.
   for (const [u, v] of [[0.703, 0.374], [0.626, 0.456], [0.5675, 0.368]] as [number, number][]) {
     if (!isLandAt(u, v) || inlandAt(u, v) < 4) continue
     const [x, z] = toWorld(u, v)
     out.push({ x, z, yaw: 0.6 })
+  }
+  // Two cannon flanking every fort, on the ground beside it.
+  for (const [fu, fv] of FORT_PLACES) {
+    for (const [du, dv, yaw] of [[-0.020, 0, 0.9], [0.020, 0, -0.9]] as [number, number, number][]) {
+      const u = fu + du, v = fv + dv
+      const onLand = u < 0 ? isLandAnywhere(u, v) : isLandAt(u, v)
+      if (!onLand) continue
+      const [x, z] = toWorld(u, v)
+      out.push({ x, z, yaw })
+    }
   }
   return out
 }
@@ -371,9 +385,12 @@ function fortGeo() {
 
 /** Where the forts stand: one west of the "French Territory" lettering, one above-left of the
  *  "Spanish Territory" lettering. */
+/** Where the four military forts stand (sheet space). */
+const FORT_PLACES: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.270, 0.828], [0.820, 0.190]]
+
 function fortSpots() {
   const out: [number, number, number][] = []
-  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.270, 0.828], [0.820, 0.190]]
+  const places: [number, number][] = FORT_PLACES
   for (const [u, v] of places) {
     // West of the sheet (u < 0) the land is Mexico, which the mask does not cover: test the real
     // Gulf-coast ring there, or the fort would be dropped as "water".

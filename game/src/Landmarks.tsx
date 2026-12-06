@@ -614,7 +614,7 @@ export default function Landmarks() {
       {/* The settlement's dock, reaching into the Gulf. */}
       <BoatDock u={-0.058} v={0.862} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
-      <CubaIsland u={0.635} v={0.975} />
+      <CubaIsland u={0.635} v={0.995} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}
       <BahamasIslands u={0.700} v={0.935} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}

@@ -119,7 +119,11 @@ function westSettlerSpots(): [number, number, number][] {
   // The "SPANISH TERRITORY" lettering (u -0.205, v 0.852) and the flag beside it.
   const [labelX, labelZ] = toWorld(-0.205, 0.852)
   const [flagX, flagZ] = toWorld(-0.270, 0.800)
-  for (const [cu, cv] of cabins) {
+  // The far bottom-left row of cabins (the last nine) now carries half as many settlers as
+  // it used to: only every other cabin gets a man, so the corner reads as half-empty.
+  const WEST_ROW_START = 6
+  cabins.forEach(([cu, cv], ci) => {
+    if (ci >= WEST_ROW_START && (ci - WEST_ROW_START) % 2 === 1) return
     const [cx, cz] = toWorld(cu, cv)
     let placed = 0
     for (const [du, dv] of offsets) {
@@ -136,7 +140,7 @@ function westSettlerSpots(): [number, number, number][] {
       out.push([x, rand() * Math.PI * 2, z])
       placed++
     }
-  }
+  })
   return out
 }
 
@@ -547,12 +551,14 @@ function soldierGeo() {
 }
 
 /** Where the foot soldiers walk. */
-function soldierSpots(): { spanish: [number, number, number][]; french: [number, number, number][]; british: [number, number, number][]; britishPatrol: [number, number, number][] } {
+function soldierSpots(): { spanish: [number, number, number][]; french: [number, number, number][]; british: [number, number, number][]; britishPatrol: [number, number, number][]; britishPatrolMass: [number, number, number][] } {
   const rand = mulberry32(7717)
   const spanish: [number, number, number][] = []
   const french: [number, number, number][] = []
   const british: [number, number, number][] = []
   const britishPatrol: [number, number, number][] = []
+  // The Massachusetts rank stands its own ground and faces the other way from the rest.
+  const britishPatrolMass: [number, number, number][] = []
   const pick = (list: [number, number, number][], u0: number, u1: number, v0: number, v1: number, want: number, near = 6) => {
     for (let k = 0; k < 40000 && list.length < want; k++) {
       const u = u0 + rand() * (u1 - u0), v = v0 + rand() * (v1 - v0)
@@ -584,22 +590,22 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   pick(french, -0.105, -0.035, 0.780, 0.830, 12, 8)
   // A few British garrisons in the colonies: two in Massachusetts, one in New Jersey, two in
   // New York. These stand their ground - they shift about, but only a little.
-  const patrol = (u: number, v: number) => {
+  const patrol = (u: number, v: number, list: [number, number, number][] = britishPatrol) => {
     if (!isLandAt(u, v) || inlandAt(u, v) < 4) return
     const [x, z] = toWorld(u, v)
     // Only a shoulder-width apart: the ranks stand shoulder to shoulder, so the spacing
     // rule must be small (it used to be 9 units, which silently dropped every man but the
     // first in each rank).
-    if (britishPatrol.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 1.2)) return
-    britishPatrol.push([x, rand() * Math.PI * 2, z])
+    if (list.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 1.2)) return
+    list.push([x, rand() * Math.PI * 2, z])
   }
   // The colony guns are gone; each state has one more redcoat than before, and they stand
   // shoulder to shoulder.
-  patrol(0.6945, 0.3740) // Massachusetts
-  patrol(0.6990, 0.3740) // Massachusetts
-  patrol(0.7035, 0.3740) // Massachusetts
-  patrol(0.7080, 0.3740) // Massachusetts
-  patrol(0.7125, 0.3740) // Massachusetts
+  patrol(0.6945, 0.3740, britishPatrolMass) // Massachusetts
+  patrol(0.6990, 0.3740, britishPatrolMass) // Massachusetts
+  patrol(0.7035, 0.3740, britishPatrolMass) // Massachusetts
+  patrol(0.7080, 0.3740, britishPatrolMass) // Massachusetts
+  patrol(0.7125, 0.3740, britishPatrolMass) // Massachusetts
   patrol(0.6170, 0.4560) // New Jersey
   patrol(0.6220, 0.4560) // New Jersey
   patrol(0.6270, 0.4560) // New Jersey
@@ -612,7 +618,7 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   patrol(0.6280, 0.5260) // Maryland dock
   patrol(0.7800, 0.3810) // Rhode Island dock
   patrol(0.6380, 0.6360) // North Carolina dock
-  return { spanish, french, british, britishPatrol }
+  return { spanish, french, british, britishPatrol, britishPatrolMass }
 }
 
 // A teepee: a tall cone of hide with a smoke flap at the top.
@@ -697,6 +703,7 @@ export default function Props() {
   const solRefs = useRef<(THREE.InstancedMesh | null)[]>([]), frRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const brRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const brPatrolRefs = useRef<(THREE.InstancedMesh | null)[]>([])
+  const brMassRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const mountRefs = useRef<(THREE.InstancedMesh | null)[]>([]), cowRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const gatRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const tmp = useMemo(() => ({ o: new THREE.Object3D() }), [])
@@ -722,7 +729,7 @@ export default function Props() {
     upd(navyRefs.current, navy); upd(merRefs.current, mer); upd(pirateRefs.current, pirates)
     // The Native Americans and the buffalo wander around their anchor instead of standing still:
     // a small lazy circle, facing the way they are moving.
-    const wander = (refs: (THREE.InstancedMesh | null)[], list: [number, number, number][], scale: number, speed: number, reach: number) => {
+    const wander = (refs: (THREE.InstancedMesh | null)[], list: [number, number, number][], scale: number, speed: number, reach: number, yaw = 0) => {
       list.forEach(([ax, , az], i) => {
         const o = tmp.o
         const ph = (ax * 0.37 + az * 0.11) % 6.28
@@ -733,7 +740,7 @@ export default function Props() {
         const vx = -Math.sin(a) * rad
         const vz = Math.cos(a * 0.8) * rad * 0.48
         o.position.set(px, heightAtXZ(px, pz) - 0.05, pz)
-        o.rotation.set(0, Math.atan2(vx, vz) + Math.PI, 0)
+        o.rotation.set(0, Math.atan2(vx, vz) + Math.PI + yaw, 0)
         o.scale.setScalar(scale)
         o.updateMatrix()
         for (const mesh of refs) if (mesh) mesh.setMatrixAt(i, o.matrix)
@@ -755,6 +762,8 @@ export default function Props() {
     wander(brRefs.current, data.soldierAnchors.british, 1.0, WALK * 0.55, 3.5)
     // The colonial garrisons hold their posts: no wandering at all (reach 0).
     wander(brPatrolRefs.current, data.soldierAnchors.britishPatrol, 1.0, 0, 0)
+    // The Massachusetts rank stands the same way but turned half about, facing the other way.
+    wander(brMassRefs.current, data.soldierAnchors.britishPatrolMass, 1.0, 0, 0, Math.PI)
     // The alligators crawl much more slowly than the buffalo walk.
     wander(gatRefs.current, data.gatAnchors, 1.1, 0.045, 2.2)
   })
@@ -776,6 +785,7 @@ export default function Props() {
       {data.soldierGeo.map((g, m) => <instancedMesh key={'fr' + m} ref={(r) => { frRefs.current[m] = r }} args={[g, SOLDIER_MATS_FRENCH[m], data.soldierAnchors.french.length]} castShadow frustumCulled={false} />)}
       {data.soldierGeo.map((g, m) => <instancedMesh key={'br' + m} ref={(r) => { brRefs.current[m] = r }} args={[g, SOLDIER_MATS_BRITISH[m], data.soldierAnchors.british.length]} castShadow frustumCulled={false} />)}
       {data.soldierGeo.map((g, m) => <instancedMesh key={'bp' + m} ref={(r) => { brPatrolRefs.current[m] = r }} args={[g, SOLDIER_MATS_BRITISH[m], data.soldierAnchors.britishPatrol.length]} castShadow frustumCulled={false} />)}
+      {data.soldierGeo.map((g, m) => <instancedMesh key={'bm' + m} ref={(r) => { brMassRefs.current[m] = r }} args={[g, SOLDIER_MATS_BRITISH[m], data.soldierAnchors.britishPatrolMass.length]} castShadow frustumCulled={false} />)}
       {data.cannonGeo.map((g, m) => (
         <instancedMesh key={'cn' + m} args={[g, CANNON_MATS[m], data.cannonAnchors.length]} castShadow frustumCulled={false}
           ref={(mesh) => {

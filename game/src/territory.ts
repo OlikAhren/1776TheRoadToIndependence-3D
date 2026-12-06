@@ -10,7 +10,7 @@ import { britRibbon } from './britRibbon'
 export interface FlagAnchor { x: number; z: number }
 
 export interface TerritoryWord {
-  key: 'french' | 'spanish' | 'british' | 'north'
+  key: 'french' | 'spanish' | 'british' | 'north' | 'frenchNorth'
   lines: string[] // centred lines of lettering
   px: number // canvas font size of the lettering
   height: number // world height of the whole block on the ground
@@ -51,7 +51,7 @@ function settlementsFlag(): FlagAnchor {
 
 /** World positions of the flag poles (British, French, Spanish in Florida, and the Spanish
  *  flag that stands beside the "French and Spanish Settlements" lettering). */
-export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanish: FlagAnchor; spanishSettlements: FlagAnchor; spanishWest: FlagAnchor; north: FlagAnchor } {
+export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanish: FlagAnchor; spanishSettlements: FlagAnchor; spanishWest: FlagAnchor; north: FlagAnchor; frenchNorth: FlagAnchor } {
   const R = britRibbon()
   // British: just to the left (west) of the "British Territory" lettering, level with the middle
   // of the two words.
@@ -69,9 +69,12 @@ export function flagAnchors(): { british: FlagAnchor; french: FlagAnchor; spanis
   const [wx, wz] = toWorld(SPANISH_WEST.u, SPANISH_WEST.v)
   // Northern outpost: the flag stands just north of its fort.
   const [nx, nz] = toWorld(NORTH_OUTPOST.u, NORTH_OUTPOST.v - 0.016)
+  // The northern French settlement: its flag stands just north of the words.
+  const [fnx, fnz] = toWorld(FRENCH_NORTH_OUTPOST.u, FRENCH_NORTH_OUTPOST.v - 0.012)
   return {
     british: { x: bx, z: bz }, french: { x: fx, z: fz }, spanish: { x: sx, z: sz },
     spanishSettlements: G, spanishWest: { x: wx, z: wz }, north: { x: nx, z: nz },
+    frenchNorth: { x: fnx, z: fnz },
   }
 }
 
@@ -119,6 +122,11 @@ const FRENCH = { key: 'french' as 'french' | 'spanish', lines: ['French and Span
 const FRENCH_WORD_ANCHOR = { x: (0.265 - 0.5) * MAP_W, z: (0.79 - 0.5) * MAP_D }
 // Florida was British in 1776, so its lettering and its flag are British too.
 const FLORIDA = { key: 'british' as 'french' | 'spanish' | 'british' | 'north', lines: ['BRITISH', 'TERRITORY'], px: 84, height: 16 }
+// A French settlement in the Canadian interior: north of the Great Lakes and south of the northern
+// mountain range.
+const FRENCH_NORTH = { key: 'frenchNorth' as 'french' | 'spanish' | 'british' | 'north' | 'frenchNorth', lines: ['French', 'Settlements'], px: 84, height: 16 }
+/** Where the northern French settlement sits (sheet space). */
+const FRENCH_NORTH_OUTPOST = { u: 0.400, v: 0.210 }
 // The northern outpost, on the peninsula north-west of New Hampshire.
 const NORTH = { key: 'north' as 'french' | 'spanish' | 'british' | 'north', lines: ['BRITISH', 'TERRITORY'], px: 84, height: 16 }
 /** Where the northern outpost sits (sheet space): its fort, its flag and its lettering. */
@@ -131,7 +139,7 @@ const NORTH_OUTPOST = { u: 0.820, v: 0.190 }
  */
 export function territoryWords(): TerritoryWord[] {
   const A = flagAnchors()
-  const build = (spec: typeof FRENCH | typeof FLORIDA | typeof NORTH, flag: FlagAnchor, dx: number, dz: number, onLand: boolean, centred = false): TerritoryWord => {
+  const build = (spec: typeof FRENCH | typeof FLORIDA | typeof NORTH | typeof FRENCH_NORTH, flag: FlagAnchor, dx: number, dz: number, onLand: boolean, centred = false): TerritoryWord => {
     const aspect = textAspect(spec.lines, spec.px)
     const width = spec.height * aspect
     // `centred` puts the flag directly above the middle of the words (the rectangle is centred on it).
@@ -152,7 +160,9 @@ export function territoryWords(): TerritoryWord[] {
   const florida = build(FLORIDA, A.spanish, -5, FLORIDA.height / 2 + 4, false, true)
   // The northern outpost: the flag stands above its fort, and the words below the flag.
   const north = build(NORTH, A.north, 0, NORTH.height / 2 + 26, false, true)
-  return [french, florida, north]
+  // The northern French settlement: its flag above, its words below.
+  const frenchNorth = build(FRENCH_NORTH, A.frenchNorth, 0, FRENCH_NORTH.height / 2 + 14, false, true)
+  return [french, florida, north, frenchNorth]
 }
 
 /** True when a world point is clear of the territory words and their flags (no sprite may stand there). */

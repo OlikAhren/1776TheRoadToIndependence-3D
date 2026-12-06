@@ -54,6 +54,7 @@ export default function Flags() {
     const { x: gx, z: gz } = A.spanishSettlements
     const { x: wx, z: wz } = A.spanishWest
     const { x: nx, z: nz } = A.north
+    const { x: fnx, z: fnz } = A.frenchNorth
     const timeU = { value: 0 }
     const mk = (kind: 'gb' | 'fr' | 'es', x: number, z: number, phase: number) => {
       const mat = new THREE.ShaderMaterial({ uniforms: { uTime: timeU, uPhase: { value: phase }, uMap: { value: flagTexture(kind) } }, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide })
@@ -65,7 +66,7 @@ export default function Flags() {
     // Six flags: British along the Appalachians, British over Florida, British at the northern
     // outpost, French on the Gulf coast, and the two Spanish flags.
     return {
-      flags: [mk('gb', bx, bz, 0), mk('fr', fx, fz, 2), mk('gb', sx, sz, 4), mk('es', gx, gz, 5.5), mk('es', wx, wz, 1.2), mk('gb', nx, nz, 3.3)],
+      flags: [mk('gb', bx, bz, 0), mk('fr', fx, fz, 2), mk('gb', sx, sz, 4), mk('es', gx, gz, 5.5), mk('es', wx, wz, 1.2), mk('gb', nx, nz, 3.3), mk('fr', fnx, fnz, 2.7)],
       timeU,
     }
   }, [])

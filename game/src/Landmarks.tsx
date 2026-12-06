@@ -626,6 +626,15 @@ export default function Landmarks() {
       <LogCabin u={-0.510} v={0.855} rot={0.4} />
       {/* The settlement's dock, reaching into the Gulf. */}
       <BoatDock u={-0.058} v={0.862} />
+      {/* A French settlement in the Canadian interior: cabins round the flag and the lettering. */}
+      <LogCabin u={0.352} v={0.238} rot={0.3} />
+      <LogCabin u={0.372} v={0.256} rot={-0.25} />
+      <LogCabin u={0.398} v={0.196} rot={0.5} />
+      <LogCabin u={0.424} v={0.196} rot={-0.4} />
+      <LogCabin u={0.448} v={0.212} rot={0.2} />
+      <LogCabin u={0.462} v={0.238} rot={0.45} />
+      <LogCabin u={0.430} v={0.262} rot={-0.15} />
+      <LogCabin u={0.386} v={0.222} rot={0.35} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
       <CubaIsland u={0.635} v={0.995} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}

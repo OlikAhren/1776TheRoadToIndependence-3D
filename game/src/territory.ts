@@ -126,7 +126,7 @@ const FLORIDA = { key: 'british' as 'french' | 'spanish' | 'british' | 'north', 
 // mountain range.
 const FRENCH_NORTH = { key: 'frenchNorth' as 'french' | 'spanish' | 'british' | 'north' | 'frenchNorth', lines: ['French', 'Settlements'], px: 84, height: 16 }
 /** Where the northern French settlement sits (sheet space). */
-const FRENCH_NORTH_OUTPOST = { u: 0.400, v: 0.210 }
+const FRENCH_NORTH_OUTPOST = { u: 0.300, v: 0.255 }
 // The northern outpost, on the peninsula north-west of New Hampshire.
 const NORTH = { key: 'north' as 'french' | 'spanish' | 'british' | 'north', lines: ['BRITISH', 'TERRITORY'], px: 84, height: 16 }
 /** Where the northern outpost sits (sheet space): its fort, its flag and its lettering. */

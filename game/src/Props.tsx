@@ -350,14 +350,6 @@ function cannonGeo() {
  */
 function cannonSpots(): { x: number; z: number; yaw: number }[] {
   const out: { x: number; z: number; yaw: number }[] = []
-  // The garrison pieces, one per colony. The New York and Massachusetts guns are turned a
-  // quarter-turn and a half clockwise (250 degrees); New Jersey keeps its original bearing.
-  const CLOCKWISE = -1 // a positive Y rotation reads as counter-clockwise seen from above
-  for (const [u, v, turn] of [[0.703, 0.374, 250], [0.626, 0.456, 0], [0.5675, 0.368, 250]] as [number, number, number][]) {
-    if (!isLandAt(u, v) || inlandAt(u, v) < 4) continue
-    const [x, z] = toWorld(u, v)
-    out.push({ x, z, yaw: 0.6 + CLOCKWISE * (turn * Math.PI) / 180 })
-  }
   // Three cannon round every fort: one to each side and one below, well clear of the walls.
   // The one below each fort is turned half-way round (180 degrees).
   for (const [fu, fv] of FORT_PLACES) {
@@ -507,17 +499,17 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
     if (britishPatrol.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 9)) return
     britishPatrol.push([x, rand() * Math.PI * 2, z])
   }
-  // Each man stands right beside his colony's cannon (the cannon itself is at these points).
-  patrol(0.7143, 0.3740) // Massachusetts, east of the gun
-  patrol(0.6917, 0.3740) // Massachusetts, west of the gun
-  patrol(0.7030, 0.3788) // Massachusetts, in front of the gun
-  patrol(0.7030, 0.3692) // Massachusetts, behind the gun
-  patrol(0.6340, 0.4594) // New Jersey, east of the gun
-  patrol(0.6180, 0.4526) // New Jersey, west of the gun
-  patrol(0.5788, 0.3680) // New York, east of the gun
-  patrol(0.5562, 0.3680) // New York, west of the gun
-  patrol(0.5675, 0.3728) // New York, in front of the gun
-  patrol(0.5675, 0.3632) // New York, behind the gun
+  // The colony guns are gone; each state keeps a pair of redcoats standing together, with a
+  // third man beside them.
+  patrol(0.7016, 0.3740) // Massachusetts
+  patrol(0.7087, 0.3740) // Massachusetts, beside the first
+  patrol(0.6945, 0.3740) // Massachusetts, beside them
+  patrol(0.6260, 0.4560) // New Jersey
+  patrol(0.6325, 0.4560) // New Jersey, beside the first
+  patrol(0.6195, 0.4560) // New Jersey, beside them
+  patrol(0.5687, 0.3680) // New York
+  patrol(0.5758, 0.3680) // New York, beside the first
+  patrol(0.5616, 0.3680) // New York, beside them
   return { spanish, french, british, britishPatrol }
 }
 

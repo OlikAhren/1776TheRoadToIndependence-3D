@@ -627,14 +627,16 @@ export default function Landmarks() {
       {/* The settlement's dock, reaching into the Gulf. */}
       <BoatDock u={-0.058} v={0.862} />
       {/* A French settlement in the Canadian interior: cabins round the flag and the lettering. */}
-      <LogCabin u={0.352} v={0.238} rot={0.3} />
-      <LogCabin u={0.372} v={0.256} rot={-0.25} />
-      <LogCabin u={0.398} v={0.196} rot={0.5} />
-      <LogCabin u={0.424} v={0.196} rot={-0.4} />
-      <LogCabin u={0.448} v={0.212} rot={0.2} />
-      <LogCabin u={0.462} v={0.238} rot={0.45} />
-      <LogCabin u={0.430} v={0.262} rot={-0.15} />
-      <LogCabin u={0.386} v={0.222} rot={0.35} />
+      <LogCabin u={0.230} v={0.250} rot={0.3} />
+      <LogCabin u={0.250} v={0.240} rot={-0.25} />
+      <LogCabin u={0.270} v={0.225} rot={0.5} />
+      <LogCabin u={0.300} v={0.225} rot={-0.4} />
+      <LogCabin u={0.330} v={0.240} rot={0.2} />
+      <LogCabin u={0.350} v={0.255} rot={0.45} />
+      <LogCabin u={0.380} v={0.245} rot={-0.15} />
+      <LogCabin u={0.265} v={0.310} rot={0.35} />
+      <LogCabin u={0.300} v={0.315} rot={-0.35} />
+      <LogCabin u={0.335} v={0.305} rot={0.15} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
       <CubaIsland u={0.635} v={0.995} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}

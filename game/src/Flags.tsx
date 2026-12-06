@@ -33,9 +33,9 @@ function flagTexture(kind: 'gb' | 'fr' | 'es' | 'tribal') {
     }
     // The feather, painted on the cloth: a dark plume with pale barbs and a pale shaft.
     g.save(); g.translate(120, 76); g.rotate(-0.5)
-    g.fillStyle = '#6b4a2c'
+    g.fillStyle = '#3c2a18'
     g.beginPath(); g.moveTo(0, 62); g.quadraticCurveTo(-30, 0, 0, -62); g.quadraticCurveTo(30, 0, 0, 62); g.closePath(); g.fill()
-    g.strokeStyle = '#c9ab7c'; g.lineWidth = 2
+    g.strokeStyle = '#d8c39c'; g.lineWidth = 2.5
     for (let i = -50; i <= 50; i += 12) {
       g.beginPath(); g.moveTo(0, i); g.lineTo(-14, i - 8); g.stroke()
       g.beginPath(); g.moveTo(0, i); g.lineTo(14, i - 8); g.stroke()
@@ -109,6 +109,22 @@ export function WavingFlag({
   )
 }
 
+/**
+ * Where the tribal banner stands: well down and to the left (south-west) of the British flag,
+ * out in the open country. The spot is nudged back towards the flag if it would land on water.
+ */
+export function tribalFlagSpot(): { x: number; z: number } {
+  const { x: bx, z: bz } = flagAnchors().british
+  const R = britRibbon()
+  let x = bx + R.nx * 92, z = bz + R.nz * 92 + 55
+  for (let k = 0; k < 60; k++) {
+    const [u, v] = toSheet(x, z)
+    if (isLandAt(u, v)) break
+    x -= R.nx * 2; z -= 2
+  }
+  return { x, z }
+}
+
 export default function Flags() {
   const { flags, timeU } = useMemo(() => {
     const A = flagAnchors()
@@ -118,26 +134,20 @@ export default function Flags() {
     const { x: nx, z: nz } = A.north
     const { x: fnx, z: fnz } = A.frenchNorth
     const timeU = { value: 0 }
-    const mk = (kind: 'gb' | 'fr' | 'es' | 'tribal', x: number, z: number, phase: number) => {
+    const mk = (kind: 'gb' | 'fr' | 'es' | 'tribal', x: number, z: number, phase: number, scale = 1) => {
       const mat = new THREE.ShaderMaterial({ uniforms: { uTime: timeU, uPhase: { value: phase }, uMap: { value: flagTexture(kind) } }, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide })
       const geo = new THREE.PlaneGeometry(CLOTH_W, CLOTH_H, 16, 6); geo.translate(CLOTH_W / 2, 0, 0)
-      return { x, z, y: heightAtXZ(x, z), mat, geo }
+      return { x, z, y: heightAtXZ(x, z), mat, geo, scale }
     }
     // The fourth flag stands with the "French and Spanish Settlements" lettering: a Spanish
     // flag, waving like the one in Florida, at the west end of those words.
     // Six flags: British along the Appalachians, British over Florida, British at the northern
     // outpost, French on the Gulf coast, and the two Spanish flags.
     // The tribal banner: a painted hide banner with a feather on the cloth, not an empire's
-    // colours. It stands well to the far left of the British flag, out in the open country
-    // west of the "British Territory" lettering.
-    const R = britRibbon()
-    let ffx = bx + R.nx * 44, ffz = bz + R.nz * 44
-    for (let k = 0; k < 40; k++) {
-      const [fu, fv] = toSheet(ffx, ffz)
-      if (isLandAt(fu, fv)) break
-      ffx -= R.nx * 1.5; ffz -= R.nz * 1.5
-    }
-    const featherFlag = mk('tribal', ffx, ffz, 1.6)
+    // colours. It stands well down and to the left of the British flag, out in the open country
+    // west of the "British Territory" lettering, and is half again as big as the other flags.
+    const T = tribalFlagSpot()
+    const featherFlag = mk('tribal', T.x, T.z, 1.6, 1.5)
     return {
       flags: [mk('gb', bx, bz, 0), mk('fr', fx, fz, 2), mk('gb', sx, sz, 4), mk('es', gx, gz, 5.5), mk('es', wx, wz, 1.2), mk('gb', nx, nz, 3.3), mk('fr', fnx, fnz, 2.7), featherFlag],
       timeU,
@@ -148,7 +158,7 @@ export default function Flags() {
   return (
     <group>
       {flags.map((f, i) => (
-        <group key={i} position={[f.x, f.y, f.z]}>
+        <group key={i} position={[f.x, f.y, f.z]} scale={f.scale}>
           {/* pole sunk 1.2 units into the ground */}
           <mesh position={[0, POLE_H / 2 - 1.2, 0]} castShadow><cylinderGeometry args={[0.18, 0.24, POLE_H + 2.4, 6]} /><meshStandardMaterial color="#4a3422" roughness={0.9} /></mesh>
           <mesh position={[0, POLE_H + 1.2, 0]}><sphereGeometry args={[0.35, 8, 6]} /><meshStandardMaterial color="#d9a82a" metalness={0.6} roughness={0.35} /></mesh>

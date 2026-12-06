@@ -350,15 +350,18 @@ function cannonGeo() {
  */
 function cannonSpots(): { x: number; z: number; yaw: number }[] {
   const out: { x: number; z: number; yaw: number }[] = []
-  // The garrison pieces, one per colony.
-  for (const [u, v] of [[0.703, 0.374], [0.626, 0.456], [0.5675, 0.368]] as [number, number][]) {
+  // The garrison pieces, one per colony. The New York and Massachusetts guns are turned a
+  // quarter-turn and a half clockwise (250 degrees); New Jersey keeps its original bearing.
+  const CLOCKWISE = -1 // a positive Y rotation reads as counter-clockwise seen from above
+  for (const [u, v, turn] of [[0.703, 0.374, 250], [0.626, 0.456, 0], [0.5675, 0.368, 250]] as [number, number, number][]) {
     if (!isLandAt(u, v) || inlandAt(u, v) < 4) continue
     const [x, z] = toWorld(u, v)
-    out.push({ x, z, yaw: 0.6 })
+    out.push({ x, z, yaw: 0.6 + CLOCKWISE * (turn * Math.PI) / 180 })
   }
   // Three cannon round every fort: one to each side and one below, well clear of the walls.
+  // The one below each fort is turned half-way round (180 degrees).
   for (const [fu, fv] of FORT_PLACES) {
-    for (const [du, dv, yaw] of [[-0.030, 0, 0.9], [0.030, 0, -0.9], [0, 0.014, 0]] as [number, number, number][]) {
+    for (const [du, dv, yaw] of [[-0.030, 0, 0.9], [0.030, 0, -0.9], [0, 0.014, Math.PI]] as [number, number, number][]) {
       const u = fu + du, v = fv + dv
       const onLand = u < 0 ? isLandAnywhere(u, v) : isLandAt(u, v)
       if (!onLand) continue

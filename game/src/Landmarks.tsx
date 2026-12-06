@@ -297,12 +297,12 @@ function RumShip({ u, v, deck = '#9a2f2a' }: { u: number; v: number; deck?: stri
 }
 
 
-/** A small fishing boat lying at anchor off Rhode Island: stationary, with a burgundy hull. */
+/** A small blue fishing boat lying at anchor off Rhode Island: stationary. */
 function BlueBoat({ u, v }: { u: number; v: number }) {
   const [x, z] = toWorld(u, v)
   return (
     <group position={[x, WATER_Y + 0.2, z]} rotation={[0, 1.35, 0]}>
-      <mesh position={[0, 0.8, 0]} castShadow><boxGeometry args={[8.5, 1.9, 2.9]} /><meshStandardMaterial color="#6b1f3a" roughness={0.85} /></mesh>
+      <mesh position={[0, 0.8, 0]} castShadow><boxGeometry args={[8.5, 1.9, 2.9]} /><meshStandardMaterial color="#2f5f8f" roughness={0.85} /></mesh>
       <mesh position={[0, 1.9, 0]} castShadow><boxGeometry args={[7.2, 0.4, 2.5]} /><meshStandardMaterial color="#7a4a2c" roughness={0.9} /></mesh>
       <mesh position={[3.2, 1.4, 0]} castShadow><boxGeometry args={[1.9, 1.9, 1.7]} /><meshStandardMaterial color="#d9d2c0" roughness={0.9} /></mesh>
       <mesh position={[-2.6, 3.0, 0]} castShadow><cylinderGeometry args={[0.2, 0.26, 6.2, 8]} /><meshStandardMaterial color="#3a2a22" roughness={0.9} /></mesh>

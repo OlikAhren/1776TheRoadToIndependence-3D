@@ -712,14 +712,15 @@ export default function Landmarks() {
       <Cloud u={0.880} v={0.450} height={58} scale={1.0} drift={2.2} rot={5.9} seed={125} opacity={0.084375} />
       {/* Eight more of the same, way out on the far right of the Atlantic, well beyond the
           old group and well spread so they never bunch into one another. */}
-      <Cloud u={1.250} v={0.120} height={54} scale={1.05} drift={1.4} rot={2.1} seed={126} opacity={0.084375} />
-      <Cloud u={1.330} v={0.255} height={60} scale={0.9} drift={3.2} rot={4.6} seed={127} opacity={0.084375} />
-      <Cloud u={1.255} v={0.385} height={50} scale={1.15} drift={5.0} rot={0.7} seed={128} opacity={0.084375} />
-      <Cloud u={1.400} v={0.475} height={62} scale={0.85} drift={2.6} rot={3.9} seed={129} opacity={0.084375} />
-      <Cloud u={1.290} v={0.600} height={52} scale={1.0} drift={4.3} rot={1.8} seed={130} opacity={0.084375} />
-      <Cloud u={1.470} v={0.660} height={58} scale={1.1} drift={1.9} rot={5.4} seed={131} opacity={0.084375} />
-      <Cloud u={1.320} v={0.790} height={56} scale={0.95} drift={3.7} rot={2.8} seed={132} opacity={0.084375} />
-      <Cloud u={1.560} v={0.560} height={50} scale={0.9} drift={5.5} rot={0.4} seed={133} opacity={0.084375} />
+      <Cloud u={1.145} v={0.135} height={54} scale={1.05} drift={1.4} rot={2.1} seed={126} opacity={0.084375} />
+      <Cloud u={1.225} v={0.265} height={60} scale={0.9} drift={3.2} rot={4.6} seed={127} opacity={0.084375} />
+      <Cloud u={1.150} v={0.395} height={50} scale={1.15} drift={5.0} rot={0.7} seed={128} opacity={0.084375} />
+      <Cloud u={1.290} v={0.470} height={62} scale={0.85} drift={2.6} rot={3.9} seed={129} opacity={0.084375} />
+      <Cloud u={1.185} v={0.600} height={52} scale={1.0} drift={4.3} rot={1.8} seed={130} opacity={0.084375} />
+      <Cloud u={1.360} v={0.665} height={58} scale={1.1} drift={1.9} rot={5.4} seed={131} opacity={0.084375} />
+      <Cloud u={1.215} v={0.790} height={56} scale={0.95} drift={3.7} rot={2.8} seed={132} opacity={0.084375} />
+      <Cloud u={1.450} v={0.560} height={50} scale={0.9} drift={5.5} rot={0.4} seed={133} opacity={0.084375} />
+      <Cloud u={1.520} v={0.330} height={58} scale={1.05} drift={2.4} rot={1.2} seed={134} opacity={0.084375} />
       {/* Four more clouds out past the right-hand edge of the sheet, on the open Atlantic,
           scattered and pushed further right, at the new lower opacity. */}
       <Cloud u={1.090} v={0.285} height={54} scale={1.0} drift={1.1} rot={0.9} seed={118} opacity={0.0421875} />

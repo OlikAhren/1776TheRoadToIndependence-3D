@@ -104,6 +104,8 @@ function longhornGeo() {
 
 // ---------- Ships ----------
 const SHIP_MATS = [std('#2b2e3a'), std('#6b4a2c'), std('#e9e0c4', 0.95), std('#9a2f2a'), std('#3a2a1c'), std('#c9b27a')]
+// Pirate ships: tar-black sails and a black flag on a dark hull.
+const PIRATE_MATS = [std('#2b2e3a'), std('#3a2a1c'), std('#15130f'), std('#0d0c0a'), std('#241c14'), std('#6b5a3c')]
 // 0 navy hull, 1 merchant hull/deck, 2 sails, 3 red stripe/flag, 4 mast, 5 trim
 function shipGeo(navy: boolean) {
   const parts: Part[] = []; const add = mk(parts)
@@ -205,9 +207,12 @@ function frontierSpots() {
 }
 
 /** Ships anchor off the Atlantic coast; the extra ones cruise off South Carolina and Georgia. Every ship has all sails hoisted. */
+/** A ship's kind: a British warship, an ordinary merchantman, or a pirate. */
+type ShipKind = 'navy' | 'merchant' | 'pirate'
+
 function shipSpots() {
   const rand = mulberry32(1607)
-  const out: { x: number; z: number; navy: boolean; phase: number; ax: number; az: number }[] = []
+  const out: { x: number; z: number; kind: ShipKind; phase: number; ax: number; az: number }[] = []
   const tryAdd = (u0: number, u1: number, v0: number, v1: number, want: number, minOff: number, gap: number) => {
     const target = out.length + want
     for (let k = 0; k < 20000 && out.length < target; k++) {
@@ -215,7 +220,7 @@ function shipSpots() {
       if (offshoreAt(u, v) < minOff) continue
       const [x, z] = toWorld(u, v)
       if (out.some((s) => Math.hypot(s.x - x, s.z - z) < gap)) continue
-      out.push({ x, z, navy: out.length % 3 === 0, phase: rand() * 6.28, ax: 6 + rand() * 5, az: 5 + rand() * 5 })
+      out.push({ x, z, kind: out.length % 3 === 0 ? 'navy' : 'merchant', phase: rand() * 6.28, ax: 6 + rand() * 5, az: 5 + rand() * 5 })
     }
   }
   tryAdd(0.62, 0.92, 0.34, 0.70, 11, 22, 30) // the original fleet
@@ -224,6 +229,27 @@ function shipSpots() {
   // The ranges are open Gulf water inside the camera's reach (the left pan limit stops around u 0.27).
   tryAdd(0.265, 0.30, 0.905, 0.925, 1, 8, 25)
   tryAdd(0.30, 0.36, 0.94, 0.965, 1, 8, 25)
+
+  // Named ships, placed by hand so they land exactly where they were asked for.
+  const addShip = (u: number, v: number, kind: ShipKind, minOff: number) => {
+    if (offshoreAt(u, v) < minOff) return
+    const [x, z] = toWorld(u, v)
+    if (out.some((s) => Math.hypot(s.x - x, s.z - z) < 22)) return
+    out.push({ x, z, kind, phase: rand() * 6.28, ax: 6 + rand() * 5, az: 5 + rand() * 5 })
+  }
+  // A British warship standing off the fishing settlement on the Gulf coast, by the hurricane.
+  addShip(-0.035, 0.866, 'navy', 14)
+  // Two British warships off the east coast of Florida.
+  addShip(0.600, 0.712, 'navy', 16)
+  addShip(0.632, 0.746, 'navy', 26)
+  // Four British warships scattered through the Atlantic.
+  addShip(0.860, 0.552, 'navy', 40)
+  addShip(0.900, 0.622, 'navy', 55)
+  addShip(0.800, 0.442, 'navy', 18)
+  addShip(0.742, 0.622, 'navy', 16)
+  // Two pirate ships in the strait north of Cuba and south of the Bahamas.
+  addShip(0.660, 0.956, 'pirate', 12)
+  addShip(0.692, 0.948, 'pirate', 20)
   return out
 }
 
@@ -439,6 +465,7 @@ export default function Props() {
     const { natives, buffalo } = frontierSpots()
     return {
       natGeo: nativeGeo(), bufGeo: buffaloGeo(), navyGeo: shipGeo(true), merGeo: shipGeo(false),
+      pirateGeo: shipGeo(false),
       natAnchors: natives, bufAnchors: buffalo, ships: shipSpots(),
       gatGeo: gatorGeo(), gatAnchors: gatorSpots(),
       longhornGeo: longhornGeo(), longhornAnchors: longhornSpots(),
@@ -448,8 +475,11 @@ export default function Props() {
       teepeeGeo: teepeeGeo(), teepeeAnchors: teepeeSpots(),
     }
   }, [])
-  const navy = data.ships.filter((s) => s.navy), mer = data.ships.filter((s) => !s.navy)
+  const navy = data.ships.filter((s) => s.kind === 'navy')
+  const mer = data.ships.filter((s) => s.kind === 'merchant')
+  const pirates = data.ships.filter((s) => s.kind === 'pirate')
   const navyRefs = useRef<(THREE.InstancedMesh | null)[]>([]), merRefs = useRef<(THREE.InstancedMesh | null)[]>([])
+  const pirateRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const natRefs = useRef<(THREE.InstancedMesh | null)[]>([]), bufRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const solRefs = useRef<(THREE.InstancedMesh | null)[]>([]), frRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const brRefs = useRef<(THREE.InstancedMesh | null)[]>([])
@@ -475,7 +505,7 @@ export default function Props() {
         mesh.instanceMatrix.needsUpdate = true
       }
     }
-    upd(navyRefs.current, navy); upd(merRefs.current, mer)
+    upd(navyRefs.current, navy); upd(merRefs.current, mer); upd(pirateRefs.current, pirates)
     // The Native Americans and the buffalo wander around their anchor instead of standing still:
     // a small lazy circle, facing the way they are moving.
     const wander = (refs: (THREE.InstancedMesh | null)[], list: [number, number, number][], scale: number, speed: number, reach: number) => {
@@ -528,6 +558,7 @@ export default function Props() {
       {data.soldierGeo.map((g, m) => <instancedMesh key={'br' + m} ref={(r) => { brRefs.current[m] = r }} args={[g, SOLDIER_MATS_BRITISH[m], data.soldierAnchors.british.length]} castShadow frustumCulled={false} />)}
       {data.navyGeo.map((g, m) => <instancedMesh key={'n' + m} ref={(r) => { navyRefs.current[m] = r }} args={[g, SHIP_MATS[m], navy.length]} castShadow frustumCulled={false} />)}
       {data.merGeo.map((g, m) => <instancedMesh key={'m' + m} ref={(r) => { merRefs.current[m] = r }} args={[g, SHIP_MATS[m], mer.length]} castShadow frustumCulled={false} />)}
+      {data.pirateGeo.map((g, m) => <instancedMesh key={'p' + m} ref={(r) => { pirateRefs.current[m] = r }} args={[g, PIRATE_MATS[m], pirates.length]} castShadow frustumCulled={false} />)}
     </group>
   )
 }

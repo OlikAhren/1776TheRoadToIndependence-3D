@@ -229,6 +229,55 @@ function CattlePen({ u, v }: { u: number; v: number }) {
 
 
 
+
+/**
+ * A tiny log cabin: a low box of stacked logs with a pitched shingle roof and a stone chimney.
+ * Used for the small fishing settlement on the Gulf coast beside the hurricane.
+ */
+function LogCabin({ u, v, rot = 0 }: { u: number; v: number; rot?: number }) {
+  const [x, z] = toWorld(u, v)
+  const y = heightAtXZ(x, z)
+  return (
+    <group position={[x, y, z]} rotation={[0, rot, 0]}>
+      {/* log walls: three courses of cylinders */}
+      {[-1.2, 0, 1.2].map((cy) => (
+        <mesh key={cy} position={[0, 0.7 + cy * 0.001, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.55, 0.55, 4.4, 7]} />
+          <meshStandardMaterial color="#6b4a2c" roughness={0.95} />
+        </mesh>
+      ))}
+      {/* the courses themselves */}
+      <mesh position={[0, 1.5, 0]} castShadow>
+        <boxGeometry args={[4.2, 2.0, 2.6]} />
+        <meshStandardMaterial color="#7a5636" roughness={0.95} />
+      </mesh>
+      <mesh position={[0, 2.45, 0]} castShadow>
+        <boxGeometry args={[4.4, 0.22, 2.8]} />
+        <meshStandardMaterial color="#5a4028" roughness={0.95} />
+      </mesh>
+      {/* pitched roof */}
+      <mesh position={[0, 3.1, 0]} rotation={[0, Math.PI / 2, 0]} castShadow>
+        <coneGeometry args={[2.1, 1.5, 4]} />
+        <meshStandardMaterial color="#4a3520" roughness={0.95} />
+      </mesh>
+      {/* chimney */}
+      <mesh position={[1.4, 3.4, 0.4]} castShadow>
+        <boxGeometry args={[0.5, 1.6, 0.5]} />
+        <meshStandardMaterial color="#8a8378" roughness={0.95} />
+      </mesh>
+      {/* door and a lit window */}
+      <mesh position={[0, 0.9, 1.32]} castShadow>
+        <boxGeometry args={[0.9, 1.5, 0.12]} />
+        <meshStandardMaterial color="#3f2b1b" roughness={0.9} />
+      </mesh>
+      <mesh position={[-1.3, 1.6, 1.32]} castShadow>
+        <boxGeometry args={[0.7, 0.6, 0.12]} />
+        <meshStandardMaterial color="#e8c96a" emissive="#8a6a20" emissiveIntensity={0.4} roughness={0.7} />
+      </mesh>
+    </group>
+  )
+}
+
 /** A rum ship: a merchantman at anchor off the Maryland dock. It stays put. */
 function RumShip({ u, v, deck = '#9a2f2a' }: { u: number; v: number; deck?: string }) {
   const [x, z] = toWorld(u, v)
@@ -248,12 +297,12 @@ function RumShip({ u, v, deck = '#9a2f2a' }: { u: number; v: number; deck?: stri
 }
 
 
-/** A small blue fishing boat lying at anchor: stationary, with a blue hull and a red-brown deck. */
+/** A small fishing boat lying at anchor off Rhode Island: stationary, with a burgundy hull. */
 function BlueBoat({ u, v }: { u: number; v: number }) {
   const [x, z] = toWorld(u, v)
   return (
     <group position={[x, WATER_Y + 0.2, z]} rotation={[0, 1.35, 0]}>
-      <mesh position={[0, 0.8, 0]} castShadow><boxGeometry args={[8.5, 1.9, 2.9]} /><meshStandardMaterial color="#2f5f8f" roughness={0.85} /></mesh>
+      <mesh position={[0, 0.8, 0]} castShadow><boxGeometry args={[8.5, 1.9, 2.9]} /><meshStandardMaterial color="#6b1f3a" roughness={0.85} /></mesh>
       <mesh position={[0, 1.9, 0]} castShadow><boxGeometry args={[7.2, 0.4, 2.5]} /><meshStandardMaterial color="#7a4a2c" roughness={0.9} /></mesh>
       <mesh position={[3.2, 1.4, 0]} castShadow><boxGeometry args={[1.9, 1.9, 1.7]} /><meshStandardMaterial color="#d9d2c0" roughness={0.9} /></mesh>
       <mesh position={[-2.6, 3.0, 0]} castShadow><cylinderGeometry args={[0.2, 0.26, 6.2, 8]} /><meshStandardMaterial color="#3a2a22" roughness={0.9} /></mesh>
@@ -556,8 +605,16 @@ export default function Landmarks() {
       {/* A second dock and rum ship on Rhode Island's east shore. */}
       <BoatDock u={0.800} v={0.385} />
       <RumShip u={0.848} v={0.383} />
+      {/* A small fishing settlement on the Gulf coast, where the hurricane is. */}
+      <LogCabin u={-0.076} v={0.852} rot={0.25} />
+      <LogCabin u={-0.096} v={0.849} rot={-0.15} />
+      <LogCabin u={-0.116} v={0.847} rot={0.4} />
+      <LogCabin u={-0.136} v={0.845} rot={-0.3} />
+      <LogCabin u={-0.157} v={0.843} rot={0.1} />
+      {/* The settlement's dock, reaching into the Gulf. */}
+      <BoatDock u={-0.058} v={0.862} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
-      <CubaIsland u={0.635} v={0.982} />
+      <CubaIsland u={0.635} v={0.975} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}
       <BahamasIslands u={0.700} v={0.935} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}

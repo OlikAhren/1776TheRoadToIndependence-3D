@@ -492,18 +492,20 @@ function BahamasIslands({ u, v }: { u: number; v: number }) {
   )
 }
 
-/** The words "SPANISH TERRITORY", inked on the ground beside the western Spanish flag. */
+/** The words "SPANISH / TERRITORY", inked on the ground beside the western Spanish flag. */
 function SpanishTerritoryLabel({ u, v }: { u: number; v: number }) {
   const [x, z] = toWorld(u, v)
   const { tex, aspect } = useMemo(() => {
     const px = 96
+    const lines = ['SPANISH', 'TERRITORY']
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')!
     const font = `italic bold ${px}px Georgia, "Times New Roman", serif`
     ctx.font = font
     ;(ctx as unknown as { letterSpacing: string }).letterSpacing = '5px'
-    const w = Math.ceil(ctx.measureText('SPANISH TERRITORY').width) + 40
-    const h = Math.ceil(px * 1.6)
+    const w = Math.ceil(Math.max(...lines.map((l) => ctx.measureText(l).width))) + 40
+    const lh = Math.ceil(px * 1.35)
+    const h = lh * lines.length + 20
     canvas.width = w; canvas.height = h
     ctx.font = font
     ;(ctx as unknown as { letterSpacing: string }).letterSpacing = '5px'
@@ -511,13 +513,13 @@ function SpanishTerritoryLabel({ u, v }: { u: number; v: number }) {
     ctx.globalAlpha = 0.72
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText('SPANISH TERRITORY', w / 2, h / 2)
+    lines.forEach((l, i) => ctx.fillText(l, w / 2, 10 + lh * (i + 0.5)))
     const t = new THREE.CanvasTexture(canvas)
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 8
     return { tex: t, aspect: w / h }
   }, [])
-  const height = 9.5
+  const height = 13
   const width = height * aspect
   return (
     <mesh position={[x, heightAtXZ(x, z) + 0.5, z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
@@ -554,11 +556,11 @@ export default function Landmarks() {
       <BoatDock u={0.800} v={0.385} />
       <RumShip u={0.848} v={0.383} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
-      <CubaIsland u={0.700} v={0.930} />
+      <CubaIsland u={0.600} v={0.975} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}
-      <BahamasIslands u={0.655} v={0.950} />
+      <BahamasIslands u={0.700} v={0.935} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
-      <SpanishTerritoryLabel u={-0.310} v={0.855} />
+      <SpanishTerritoryLabel u={-0.245} v={0.848} />
       {/* A little church at the bottom-left of Pennsylvania. */}
       <Church u={0.405} v={0.489} />
       {/* A cattle pen west of North Carolina. */}

@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { heightAtXZ, toWorld, WATER_Y } from './terrain'
+import { WavingSpanishFlag } from './Flags'
 
 const GREEN = '#6f9a3f'
 const GOLD = '#c9a53a'
@@ -479,22 +480,8 @@ function CubaIsland({ u, v }: { u: number; v: number }) {
         <planeGeometry args={[57.5, 28.75]} />
         <meshBasicMaterial map={tex} transparent depthWrite={false} />
       </mesh>
-      {/* A Spanish flag planted on the island: the same red-and-yellow cloth as the other
-          Spanish flags, on a slim pole. */}
-      <group position={[-9, 0, -1]} rotation={[0, 0.3, 0]}>
-        <mesh position={[0, 3.4, 0]} castShadow>
-          <cylinderGeometry args={[0.12, 0.16, 6.8, 7]} />
-          <meshStandardMaterial color="#5a4028" roughness={0.95} />
-        </mesh>
-        <mesh position={[1.5, 5.4, 0]} castShadow>
-          <boxGeometry args={[3.0, 2.1, 0.12]} />
-          <meshStandardMaterial color="#a3231d" roughness={0.9} />
-        </mesh>
-        <mesh position={[1.5, 5.4, 0.04]} castShadow>
-          <boxGeometry args={[3.0, 0.8, 0.12]} />
-          <meshStandardMaterial color="#e0b43c" roughness={0.9} />
-        </mesh>
-      </group>
+      {/* A big Spanish flag planted on the island, waving exactly like the other two. */}
+      <WavingSpanishFlag x={-9} y={0} z={-1} scale={1.6} phase={0.8} />
     </group>
   )
 }

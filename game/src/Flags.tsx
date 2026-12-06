@@ -47,6 +47,38 @@ const frag = /* glsl */`
   }`
 
 
+/**
+ * The Spanish flag cloth as a self-contained waving component: the same shader, texture and
+ * size as the flags planted in the ground, so a flag flown anywhere matches them exactly.
+ */
+export function WavingSpanishFlag({
+  x, y, z, scale = 1, phase = 0,
+}: { x: number; y: number; z: number; scale?: number; phase?: number }) {
+  const { mat, geo } = useMemo(() => {
+    const uniforms = { uTime: { value: 0 }, uPhase: { value: phase }, uMap: { value: flagTexture('es') } }
+    const m = new THREE.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide })
+    const g = new THREE.PlaneGeometry(CLOTH_W, CLOTH_H, 16, 6)
+    g.translate(CLOTH_W / 2, 0, 0)
+    return { mat: m, geo: g }
+  }, [phase])
+  useFrame((s) => { (mat.uniforms.uTime.value as number) = s.clock.elapsedTime })
+  const POLE = 11 * scale
+  return (
+    <group position={[x, y, z]} scale={scale}>
+      {/* pole sunk into the ground */}
+      <mesh position={[0, POLE / 2 - 1.2, 0]} castShadow>
+        <cylinderGeometry args={[0.18, 0.24, POLE + 2.4, 6]} />
+        <meshStandardMaterial color="#4a3422" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, POLE + 1.2, 0]}>
+        <sphereGeometry args={[0.35, 8, 6]} />
+        <meshStandardMaterial color="#d9a82a" metalness={0.6} roughness={0.35} />
+      </mesh>
+      <mesh position={[0.18, POLE - CLOTH_H / 2 - 0.4, 0]} geometry={geo} material={mat} frustumCulled={false} />
+    </group>
+  )
+}
+
 export default function Flags() {
   const { flags, timeU } = useMemo(() => {
     const A = flagAnchors()

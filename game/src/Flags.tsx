@@ -53,6 +53,7 @@ export default function Flags() {
     const { x: bx, z: bz } = A.british, { x: fx, z: fz } = A.french, { x: sx, z: sz } = A.spanish
     const { x: gx, z: gz } = A.spanishSettlements
     const { x: wx, z: wz } = A.spanishWest
+    const { x: nx, z: nz } = A.north
     const timeU = { value: 0 }
     const mk = (kind: 'gb' | 'fr' | 'es', x: number, z: number, phase: number) => {
       const mat = new THREE.ShaderMaterial({ uniforms: { uTime: timeU, uPhase: { value: phase }, uMap: { value: flagTexture(kind) } }, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide })
@@ -61,10 +62,10 @@ export default function Flags() {
     }
     // The fourth flag stands with the "French and Spanish Settlements" lettering: a Spanish
     // flag, waving like the one in Florida, at the west end of those words.
-    // Five flags: British along the Appalachians, British over Florida, French on the Gulf coast,
-    // and the two Spanish flags (with the Gulf-coast lettering and above the western fort).
+    // Six flags: British along the Appalachians, British over Florida, British at the northern
+    // outpost, French on the Gulf coast, and the two Spanish flags.
     return {
-      flags: [mk('gb', bx, bz, 0), mk('fr', fx, fz, 2), mk('gb', sx, sz, 4), mk('es', gx, gz, 5.5), mk('es', wx, wz, 1.2)],
+      flags: [mk('gb', bx, bz, 0), mk('fr', fx, fz, 2), mk('gb', sx, sz, 4), mk('es', gx, gz, 5.5), mk('es', wx, wz, 1.2), mk('gb', nx, nz, 3.3)],
       timeU,
     }
   }, [])

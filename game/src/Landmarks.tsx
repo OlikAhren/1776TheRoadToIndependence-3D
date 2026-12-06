@@ -476,7 +476,7 @@ function CubaIsland({ u, v }: { u: number; v: number }) {
   return (
     <group position={[x, WATER_Y + 0.12, z]} rotation={[0, 0.06, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[46, 23]} />
+        <planeGeometry args={[57.5, 28.75]} />
         <meshBasicMaterial map={tex} transparent depthWrite={false} />
       </mesh>
     </group>
@@ -534,7 +534,7 @@ function BahamasIslands({ u, v }: { u: number; v: number }) {
   return (
     <group position={[x, WATER_Y + 0.12, z]} rotation={[0, 0.04, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[23, 11.5]} />
+        <planeGeometry args={[28.75, 14.4]} />
         <meshBasicMaterial map={tex} transparent depthWrite={false} />
       </mesh>
     </group>

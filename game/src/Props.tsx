@@ -334,7 +334,7 @@ function fortGeo() {
  *  "Spanish Territory" lettering. */
 function fortSpots() {
   const out: [number, number, number][] = []
-  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.310, 0.828]]
+  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.310, 0.828], [0.660, 0.145]]
   for (const [u, v] of places) {
     // West of the sheet (u < 0) the land is Mexico, which the mask does not cover: test the real
     // Gulf-coast ring there, or the fort would be dropped as "water".
@@ -423,9 +423,11 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
     }
   }
   // British redcoats hold Florida, which is British territory: a full company around the
-  // "British Territory" lettering and along the peninsula itself.
+  // "British Territory" lettering, twelve more up the peninsula, and eight at the northern
+  // fort. Each pick() tops the list up to its target, so the targets must rise.
   pick(british, 0.44, 0.58, 0.86, 0.95, 14, 7)
-  pick(british, 0.415, 0.475, 0.68, 0.83, 12, 6)
+  pick(british, 0.415, 0.475, 0.68, 0.83, 26, 6)
+  pick(british, 0.645, 0.700, 0.125, 0.168, 34, 5)
   // Five more on the southern coast, far left towards the western range.
   pick(spanish, -0.28, -0.04, 0.78, 0.84, 5, 12)
   // Ten more around the fort, between the hurricane and the western mountains.

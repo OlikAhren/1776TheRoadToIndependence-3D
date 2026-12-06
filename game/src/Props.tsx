@@ -412,11 +412,12 @@ function soldierGeo() {
 }
 
 /** Where the foot soldiers walk. */
-function soldierSpots(): { spanish: [number, number, number][]; french: [number, number, number][]; british: [number, number, number][] } {
+function soldierSpots(): { spanish: [number, number, number][]; french: [number, number, number][]; british: [number, number, number][]; britishPatrol: [number, number, number][] } {
   const rand = mulberry32(7717)
   const spanish: [number, number, number][] = []
   const french: [number, number, number][] = []
   const british: [number, number, number][] = []
+  const britishPatrol: [number, number, number][] = []
   const pick = (list: [number, number, number][], u0: number, u1: number, v0: number, v1: number, want: number, near = 6) => {
     for (let k = 0; k < 40000 && list.length < want; k++) {
       const u = u0 + rand() * (u1 - u0), v = v0 + rand() * (v1 - v0)
@@ -445,7 +446,20 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   pick(french, 0.205, 0.285, 0.775, 0.830, 8, 8)
   // Four more around the French fort, out west on the Gulf coast.
   pick(french, -0.105, -0.035, 0.780, 0.830, 12, 8)
-  return { spanish, french, british }
+  // A few British garrisons in the colonies: two in Massachusetts, one in New Jersey, two in
+  // New York. These stand their ground - they shift about, but only a little.
+  const patrol = (u: number, v: number) => {
+    if (!isLandAt(u, v) || inlandAt(u, v) < 4) return
+    const [x, z] = toWorld(u, v)
+    if (britishPatrol.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 9)) return
+    britishPatrol.push([x, rand() * Math.PI * 2, z])
+  }
+  patrol(0.700, 0.370) // Massachusetts
+  patrol(0.712, 0.378) // Massachusetts
+  patrol(0.620, 0.462) // New Jersey
+  patrol(0.560, 0.360) // New York
+  patrol(0.575, 0.365) // New York
+  return { spanish, french, british, britishPatrol }
 }
 
 // A teepee: a tall cone of hide with a smoke flap at the top.
@@ -526,6 +540,7 @@ export default function Props() {
   const natRefs = useRef<(THREE.InstancedMesh | null)[]>([]), bufRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const solRefs = useRef<(THREE.InstancedMesh | null)[]>([]), frRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const brRefs = useRef<(THREE.InstancedMesh | null)[]>([])
+  const brPatrolRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const mountRefs = useRef<(THREE.InstancedMesh | null)[]>([]), cowRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const gatRefs = useRef<(THREE.InstancedMesh | null)[]>([])
   const tmp = useMemo(() => ({ o: new THREE.Object3D() }), [])
@@ -580,6 +595,8 @@ export default function Props() {
     wander(frRefs.current, data.soldierAnchors.french, 1.0, WALK * 0.55, 3.5)
     // The British redcoats in Florida patrol their own ground.
     wander(brRefs.current, data.soldierAnchors.british, 1.0, WALK * 0.55, 3.5)
+    // The colonial garrisons shift about their post, but stay close to it.
+    wander(brPatrolRefs.current, data.soldierAnchors.britishPatrol, 1.0, WALK * 0.3, 1.1)
     // The alligators crawl much more slowly than the buffalo walk.
     wander(gatRefs.current, data.gatAnchors, 1.1, 0.045, 2.2)
   })
@@ -599,6 +616,7 @@ export default function Props() {
       {data.soldierGeo.map((g, m) => <instancedMesh key={'sp' + m} ref={(r) => { solRefs.current[m] = r }} args={[g, SOLDIER_MATS_SPANISH[m], data.soldierAnchors.spanish.length]} castShadow frustumCulled={false} />)}
       {data.soldierGeo.map((g, m) => <instancedMesh key={'fr' + m} ref={(r) => { frRefs.current[m] = r }} args={[g, SOLDIER_MATS_FRENCH[m], data.soldierAnchors.french.length]} castShadow frustumCulled={false} />)}
       {data.soldierGeo.map((g, m) => <instancedMesh key={'br' + m} ref={(r) => { brRefs.current[m] = r }} args={[g, SOLDIER_MATS_BRITISH[m], data.soldierAnchors.british.length]} castShadow frustumCulled={false} />)}
+      {data.soldierGeo.map((g, m) => <instancedMesh key={'bp' + m} ref={(r) => { brPatrolRefs.current[m] = r }} args={[g, SOLDIER_MATS_BRITISH[m], data.soldierAnchors.britishPatrol.length]} castShadow frustumCulled={false} />)}
       {data.navyGeo.map((g, m) => <instancedMesh key={'n' + m} ref={(r) => { navyRefs.current[m] = r }} args={[g, SHIP_MATS[m], navy.length]} castShadow frustumCulled={false} />)}
       {data.merGeo.map((g, m) => <instancedMesh key={'m' + m} ref={(r) => { merRefs.current[m] = r }} args={[g, SHIP_MATS[m], mer.length]} castShadow frustumCulled={false} />)}
       {data.pirateGeo.map((g, m) => <instancedMesh key={'p' + m} ref={(r) => { pirateRefs.current[m] = r }} args={[g, PIRATE_MATS[m], pirates.length]} castShadow frustumCulled={false} />)}

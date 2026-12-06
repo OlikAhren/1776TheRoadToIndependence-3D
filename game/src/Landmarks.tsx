@@ -279,12 +279,12 @@ function LogCabin({ u, v, rot = 0 }: { u: number; v: number; rot?: number }) {
 }
 
 /** A rum ship: a merchantman at anchor off the Maryland dock. It stays put. */
-function RumShip({ u, v, deck = '#9a2f2a' }: { u: number; v: number; deck?: string }) {
+function RumShip({ u, v, stripe = '#9a2f2a' }: { u: number; v: number; stripe?: string }) {
   const [x, z] = toWorld(u, v)
   return (
     <group position={[x, WATER_Y + 0.2, z]} rotation={[0, 1.15, 0]}>
       <mesh position={[0, 0.9, 0]} castShadow><boxGeometry args={[11, 2.2, 3.4]} /><meshStandardMaterial color="#6b4a2c" roughness={0.9} /></mesh>
-      <mesh position={[0, 2.2, 0]} castShadow><boxGeometry args={[9.5, 0.5, 3.0]} /><meshStandardMaterial color={deck} roughness={0.9} /></mesh>
+      <mesh position={[0, 2.2, 0]} castShadow><boxGeometry args={[9.5, 0.5, 3.0]} /><meshStandardMaterial color={stripe} roughness={0.9} /></mesh>
       <mesh position={[5.4, 1.6, 0]} castShadow><boxGeometry args={[2.4, 2.4, 2.0]} /><meshStandardMaterial color="#8a5a3c" roughness={0.9} /></mesh>
       <mesh position={[-4.2, 3.4, 0]} castShadow><cylinderGeometry args={[0.26, 0.34, 8.5, 8]} /><meshStandardMaterial color="#3a2a22" roughness={0.9} /></mesh>
       <mesh position={[1.6, 3.6, 0]} castShadow><cylinderGeometry args={[0.22, 0.3, 9.5, 8]} /><meshStandardMaterial color="#3a2a22" roughness={0.9} /></mesh>
@@ -600,11 +600,12 @@ export default function Landmarks() {
       {/* A small dock on Maryland's Atlantic shore, just below Delaware. */}
       <BoatDock u={0.628} v={0.520} />
       {/* A rum ship lying at anchor beside the dock. */}
-      {/* The Maryland boat has a dark green deck instead of red. */}
-      <RumShip u={0.682} v={0.518} deck="#24503a" />
+      {/* The Maryland boat has a dark green stripe instead of red. */}
+      <RumShip u={0.682} v={0.518} stripe="#24503a" />
       {/* A second dock and rum ship on Rhode Island's east shore. */}
       <BoatDock u={0.800} v={0.385} />
-      <RumShip u={0.848} v={0.383} />
+      {/* The boat at the Rhode Island dock: a blue stripe instead of red. */}
+      <RumShip u={0.848} v={0.383} stripe="#2f5f8f" />
       {/* A small fishing settlement on the Gulf coast, where the hurricane is. */}
       <LogCabin u={-0.076} v={0.852} rot={0.25} />
       <LogCabin u={-0.096} v={0.849} rot={-0.15} />

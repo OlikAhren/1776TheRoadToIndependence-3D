@@ -66,12 +66,19 @@ function colonistGeo() {
   return mergePerMaterial(parts, COLONIST_MATS.length)
 }
 
-/** Five colonists walking about on the Gulf coast, below the "French and Spanish Settlements"
- *  lettering, where their two cabins stand. */
+/**
+ * Colonists walking about: five on the Gulf coast below the "French and Spanish Settlements"
+ * lettering, and six at the northern French settlement among its log cabins.
+ */
 function colonistSpots(): [number, number, number][] {
   const rand = mulberry32(1777)
   const out: [number, number, number][] = []
-  const places: [number, number][] = [[0.070, 0.820], [0.110, 0.828], [0.150, 0.824], [0.190, 0.830], [0.230, 0.824]]
+  const places: [number, number][] = [
+    // Gulf coast settlement.
+    [0.070, 0.820], [0.110, 0.828], [0.150, 0.824], [0.190, 0.830], [0.230, 0.824],
+    // Northern French settlement, among the cabins.
+    [0.255, 0.235], [0.295, 0.230], [0.320, 0.235], [0.360, 0.240], [0.285, 0.270], [0.330, 0.270],
+  ]
   for (const [u, v] of places) {
     if (!isLandAt(u, v) || inlandAt(u, v) < 6) continue
     const [x, z] = toWorld(u, v)

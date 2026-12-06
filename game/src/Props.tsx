@@ -543,6 +543,10 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   patrol(0.5653, 0.3680) // New York
   patrol(0.5698, 0.3680) // New York
   patrol(0.5743, 0.3680) // New York
+  // A redcoat sentry at each east-coast dock: Maryland, Rhode Island and North Carolina.
+  patrol(0.6280, 0.5260) // Maryland dock
+  patrol(0.7840, 0.3810) // Rhode Island dock
+  patrol(0.6380, 0.6360) // North Carolina dock
   return { spanish, french, british, britishPatrol }
 }
 

@@ -123,7 +123,7 @@ function westSettlerSpots(): [number, number, number][] {
     const [cx, cz] = toWorld(cu, cv)
     let placed = 0
     for (const [du, dv] of offsets) {
-      if (placed >= 2) break
+      if (placed >= 1) break // one settler per cabin: the Spanish settlements are thinned out
       const u = cu + du, v = cv + dv
       if (!isLandAnywhere(u, v)) continue
       if (gulfCoastDist(u, v) < 11) continue // too close to the surf
@@ -612,9 +612,6 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   patrol(0.6280, 0.5260) // Maryland dock
   patrol(0.7800, 0.3810) // Rhode Island dock
   patrol(0.6380, 0.6360) // North Carolina dock
-  // One more redcoat just below the Rhode Island state house, next to the dock. Nudged a
-  // little to the right (east) so he stands clear of the "RHODE ISLAND" lettering.
-  patrol(0.7720, 0.3860)
   return { spanish, french, british, britishPatrol }
 }
 

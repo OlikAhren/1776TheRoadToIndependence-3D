@@ -434,7 +434,7 @@ function IndustrialMill({ u, v, scale = 1 }: { u: number; v: number; scale?: num
  * A soft, puffy cloud: a few overlapping flattened spheres of pale cloud colour, drifting
  * slowly over the land or the sea.
  */
-function Cloud({ u, v, height = 46, scale = 1, drift = 0, rot = 0, seed = 7 }: { u: number; v: number; height?: number; scale?: number; drift?: number; rot?: number; seed?: number }) {
+function Cloud({ u, v, height = 46, scale = 1, drift = 0, rot = 0, seed = 7, opacity = 0.225 }: { u: number; v: number; height?: number; scale?: number; drift?: number; rot?: number; seed?: number; opacity?: number }) {
   const [x, z] = toWorld(u, v)
   const ref = useRef<THREE.Group>(null)
   // Each cloud gets its own size and its own lie, so no two read as the same puff repeated.
@@ -460,7 +460,7 @@ function Cloud({ u, v, height = 46, scale = 1, drift = 0, rot = 0, seed = 7 }: {
       {puffs.map(([px, py, pz, r], i) => (
         <mesh key={i} position={[px, py, pz]} castShadow={false}>
           <sphereGeometry args={[8 * r, 12, 9]} />
-          <meshStandardMaterial color="#f2f4f6" transparent opacity={0.225} roughness={1} depthWrite={false} />
+          <meshStandardMaterial color="#f2f4f6" transparent opacity={opacity} roughness={1} depthWrite={false} />
         </mesh>
       ))}
     </group>
@@ -681,19 +681,18 @@ export default function Landmarks() {
       <LogCabin u={0.265} v={0.310} rot={0.35} />
       <LogCabin u={0.300} v={0.315} rot={-0.35} />
       <LogCabin u={0.335} v={0.305} rot={0.15} />
-      {/* Clouds far out west, past the colonies and south of the Great Lakes. */}
-      <Cloud u={-0.215} v={0.505} height={52} scale={1.1} drift={0.4} rot={0.4} seed={101} />
-      <Cloud u={-0.140} v={0.560} height={62} scale={0.9} drift={1.9} rot={2.1} seed={102} />
-      <Cloud u={-0.060} v={0.480} height={48} scale={1.25} drift={3.1} rot={4.0} seed={103} />
-      <Cloud u={-0.235} v={0.585} height={70} scale={0.8} drift={4.6} rot={1.2} seed={104} />
-      <Cloud u={-0.095} v={0.640} height={58} scale={1.0} drift={5.4} rot={5.1} seed={105} />
-      <Cloud u={0.010} v={0.520} height={66} scale={0.95} drift={2.2} rot={3.3} seed={106} />
-      {/* More clouds in the middle of the map, down towards the bottom left: the open western
-          country between the Great Lakes and the Gulf coast. */}
-      <Cloud u={-0.205} v={0.700} height={50} scale={1.05} drift={0.9} rot={2.7} seed={107} />
-      <Cloud u={-0.010} v={0.700} height={58} scale={0.9} drift={3.6} rot={0.6} seed={108} />
-      <Cloud u={0.045} v={0.760} height={50} scale={1.15} drift={5.1} rot={4.5} seed={109} />
-      <Cloud u={-0.155} v={0.795} height={62} scale={0.85} drift={1.7} rot={3.8} seed={110} />
+      {/* The western clouds, spread out in three wide columns well off the left edge of the
+          sheet and half as opaque as before, so they sit quietly over the open country. */}
+      <Cloud u={-0.345} v={0.380} height={52} scale={1.1} drift={0.4} rot={0.4} seed={101} opacity={0.1125} />
+      <Cloud u={-0.235} v={0.500} height={62} scale={0.9} drift={1.9} rot={2.1} seed={102} opacity={0.1125} />
+      <Cloud u={-0.125} v={0.365} height={48} scale={1.25} drift={3.1} rot={4.0} seed={103} opacity={0.1125} />
+      <Cloud u={-0.350} v={0.605} height={70} scale={0.8} drift={4.6} rot={1.2} seed={104} opacity={0.1125} />
+      <Cloud u={-0.235} v={0.735} height={58} scale={1.0} drift={5.4} rot={5.1} seed={105} opacity={0.1125} />
+      <Cloud u={-0.115} v={0.600} height={66} scale={0.95} drift={2.2} rot={3.3} seed={106} opacity={0.1125} />
+      <Cloud u={-0.350} v={0.805} height={50} scale={1.05} drift={0.9} rot={2.7} seed={107} opacity={0.1125} />
+      <Cloud u={-0.230} v={0.790} height={58} scale={0.9} drift={3.6} rot={0.6} seed={108} opacity={0.1125} />
+      <Cloud u={-0.115} v={0.800} height={50} scale={1.15} drift={5.1} rot={4.5} seed={109} opacity={0.1125} />
+      <Cloud u={-0.120} v={0.730} height={62} scale={0.85} drift={1.7} rot={3.8} seed={110} opacity={0.1125} />
       {/* Clouds over the Atlantic, to the right of the "ATLANTIC OCEAN" words. */}
       <Cloud u={0.895} v={0.135} height={52} scale={1.1} drift={0.8} rot={1.5} seed={111} />
       <Cloud u={0.965} v={0.250} height={58} scale={0.9} drift={2.6} rot={3.4} seed={112} />
@@ -702,6 +701,12 @@ export default function Landmarks() {
       <Cloud u={0.930} v={0.590} height={54} scale={1.05} drift={3.4} rot={0.2} seed={115} />
       <Cloud u={0.965} v={0.700} height={58} scale={0.95} drift={1.3} rot={4.3} seed={116} />
       <Cloud u={0.900} v={0.820} height={50} scale={1.0} drift={2.2} rot={1.9} seed={117} />
+      {/* Four more clouds out past the right-hand edge of the sheet, on the open Atlantic,
+          at the new lower opacity. */}
+      <Cloud u={1.050} v={0.300} height={54} scale={1.0} drift={1.1} rot={0.9} seed={118} opacity={0.1125} />
+      <Cloud u={1.115} v={0.440} height={60} scale={0.9} drift={2.8} rot={2.6} seed={119} opacity={0.1125} />
+      <Cloud u={1.055} v={0.580} height={50} scale={1.05} drift={4.4} rot={4.8} seed={120} opacity={0.1125} />
+      <Cloud u={1.120} v={0.715} height={58} scale={0.95} drift={5.6} rot={1.7} seed={121} opacity={0.1125} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
       <CubaIsland u={0.635} v={0.995} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}

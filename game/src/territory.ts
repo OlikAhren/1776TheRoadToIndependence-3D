@@ -131,6 +131,8 @@ const FRENCH_NORTH_OUTPOST = { u: 0.300, v: 0.255 }
 const NORTH = { key: 'north' as 'french' | 'spanish' | 'british' | 'north', lines: ['BRITISH', 'TERRITORY'], px: 84, height: 16 }
 /** Where the northern outpost sits (sheet space): its fort, its flag and its lettering. */
 const NORTH_OUTPOST = { u: 0.820, v: 0.190 }
+/** Where the "BRITISH TERRITORY" lettering sits, unchanged by the flag's move. */
+const NORTH_WORDS_ANCHOR = { x: (0.820 - 0.5) * MAP_W, z: (0.190 - 0.016 - 0.5) * MAP_D }
 
 /**
  * The two territory words and the flags above them.
@@ -159,8 +161,8 @@ export function territoryWords(): TerritoryWord[] {
   // Florida: the flag stands centred directly above the words on the peninsula below it.
   const florida = build(FLORIDA, A.spanish, -5, FLORIDA.height / 2 + 4, false, true)
   // The northern outpost: the flag now stands at the fort's bottom right corner, so the words
-  // keep their own anchor - they stay below the fort, not below the moved flag.
-  const north = build(NORTH, A.north, 0, NORTH.height / 2 + 26, false, true)
+  // keep their own anchor - they stay below the fort, exactly where they were before.
+  const north = build(NORTH, NORTH_WORDS_ANCHOR, 0, NORTH.height / 2 + 26, false, true)
   // The northern French settlement: its flag above, its words below.
   const frenchNorth = build(FRENCH_NORTH, A.frenchNorth, 0, FRENCH_NORTH.height / 2 + 14, false, true)
   return [french, florida, north, frenchNorth]

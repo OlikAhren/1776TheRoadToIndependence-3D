@@ -631,7 +631,7 @@ export default function Landmarks() {
       <BoatDock u={-0.058} v={0.862} />
       {/* Two cabins below the "French and Spanish Settlements" words on the Gulf coast. */}
       <LogCabin u={0.102} v={0.816} rot={0.3} />
-      <LogCabin u={0.260} v={0.808} rot={-0.4} />
+      <LogCabin u={0.252} v={0.816} rot={-0.4} />
       {/* A French settlement in the Canadian interior: cabins round the flag and the lettering. */}
       <LogCabin u={0.230} v={0.250} rot={0.3} />
       <LogCabin u={0.250} v={0.240} rot={-0.25} />

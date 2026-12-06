@@ -690,18 +690,18 @@ export default function Landmarks() {
       <Cloud u={0.010} v={0.520} height={66} scale={0.95} drift={2.2} rot={3.3} seed={106} />
       {/* More clouds in the middle of the map, down towards the bottom left: the open western
           country between the Great Lakes and the Gulf coast. */}
-      <Cloud u={0.030} v={0.700} height={56} scale={1.05} drift={0.9} rot={2.7} seed={107} />
-      <Cloud u={-0.055} v={0.715} height={64} scale={0.9} drift={3.6} rot={0.6} seed={108} />
-      <Cloud u={0.110} v={0.790} height={50} scale={1.15} drift={5.1} rot={4.5} seed={109} />
-      <Cloud u={-0.010} v={0.760} height={72} scale={0.85} drift={1.7} rot={3.8} seed={110} />
+      <Cloud u={-0.205} v={0.700} height={50} scale={1.05} drift={0.9} rot={2.7} seed={107} />
+      <Cloud u={-0.010} v={0.700} height={58} scale={0.9} drift={3.6} rot={0.6} seed={108} />
+      <Cloud u={0.045} v={0.760} height={50} scale={1.15} drift={5.1} rot={4.5} seed={109} />
+      <Cloud u={-0.155} v={0.795} height={62} scale={0.85} drift={1.7} rot={3.8} seed={110} />
       {/* Clouds over the Atlantic, to the right of the "ATLANTIC OCEAN" words. */}
-      <Cloud u={0.955} v={0.235} height={58} scale={1.1} drift={0.8} rot={1.5} seed={111} />
-      <Cloud u={0.945} v={0.395} height={64} scale={0.9} drift={2.6} rot={3.4} seed={112} />
-      <Cloud u={0.925} v={0.585} height={54} scale={1.2} drift={4.2} rot={5.6} seed={113} />
-      <Cloud u={0.985} v={0.720} height={68} scale={0.85} drift={5.8} rot={2.2} seed={114} />
-      <Cloud u={0.902} v={0.860} height={60} scale={1.05} drift={3.4} rot={0.2} seed={115} />
-      <Cloud u={0.965} v={0.130} height={72} scale={0.95} drift={1.3} rot={4.3} seed={116} />
-      <Cloud u={0.990} v={0.455} height={52} scale={1.0} drift={2.2} rot={1.9} seed={117} />
+      <Cloud u={0.895} v={0.135} height={52} scale={1.1} drift={0.8} rot={1.5} seed={111} />
+      <Cloud u={0.965} v={0.250} height={58} scale={0.9} drift={2.6} rot={3.4} seed={112} />
+      <Cloud u={0.905} v={0.365} height={50} scale={1.2} drift={4.2} rot={5.6} seed={113} />
+      <Cloud u={0.985} v={0.475} height={62} scale={0.85} drift={5.8} rot={2.2} seed={114} />
+      <Cloud u={0.930} v={0.590} height={54} scale={1.05} drift={3.4} rot={0.2} seed={115} />
+      <Cloud u={0.965} v={0.700} height={58} scale={0.95} drift={1.3} rot={4.3} seed={116} />
+      <Cloud u={0.900} v={0.820} height={50} scale={1.0} drift={2.2} rot={1.9} seed={117} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
       <CubaIsland u={0.635} v={0.995} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}

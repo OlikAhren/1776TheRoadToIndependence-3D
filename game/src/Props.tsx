@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { COLONIES } from './mapGeometry'
-import { toWorld, toSheet, heightAtXZ, isLandAt, isLandAnywhere, inlandAt, offshoreAt, colonyIndexAt, mulberry32, WATER_Y, inExtraLake } from './terrain'
+import { toWorld, toSheet, heightAtXZ, isLandAt, isLandAnywhere, inlandAt, offshoreAt, colonyIndexAt, mulberry32, WATER_Y, inExtraLake, gulfCoastDist } from './terrain'
 import { britRibbon, inBritRibbon } from './britRibbon'
 import { territoryWords, clearOfTerritory } from './territory'
 
@@ -87,6 +87,55 @@ function colonistSpots(): [number, number, number][] {
     if (!isLandAt(u, v) || inlandAt(u, v) < 6) continue
     const [x, z] = toWorld(u, v)
     out.push([x, rand() * Math.PI * 2, z])
+  }
+  return out
+}
+
+/**
+ * Settlers in the far south-west, at the log cabins along the Gulf coast: the fishing
+ * settlement to the right of the "SPANISH TERRITORY" words, and the row of cabins further
+ * west, at the bottom-left corner of the map.
+ *
+ * These places are west of the sheet, where the land mask has no data, so the land test is
+ * the Gulf coast ring (isLandAnywhere) and the depth test is the distance to that coast.
+ */
+function westSettlerSpots(): [number, number, number][] {
+  const rand = mulberry32(9042)
+  const out: [number, number, number][] = []
+  // The cabins these settlers belong to: the fishing settlement by the hurricane, then the
+  // cabins running west along the coast past the Spanish fort.
+  const cabins: [number, number][] = [
+    [-0.060, 0.846], [-0.083, 0.831], [-0.106, 0.858], [-0.129, 0.836], [-0.151, 0.850], [-0.174, 0.828],
+    [-0.330, 0.855], [-0.351, 0.845], [-0.370, 0.855], [-0.390, 0.845], [-0.405, 0.865],
+    [-0.425, 0.855], [-0.445, 0.865], [-0.470, 0.855], [-0.490, 0.865], [-0.510, 0.855],
+  ]
+  // Where each settler stands relative to his cabin: mostly inland (north of the shore).
+  const offsets: [number, number][] = [
+    [0.007, -0.011], [0.011, -0.005], [-0.007, -0.011], [-0.011, -0.005],
+    [0.009, -0.015], [-0.009, -0.015], [0.013, -0.009], [-0.013, -0.009],
+    [0.005, -0.019], [-0.005, -0.019], [0.015, -0.013], [-0.015, -0.013],
+    [0.009, -0.023], [-0.009, -0.023], [0.017, -0.011], [-0.017, -0.011],
+  ]
+  // The "SPANISH TERRITORY" lettering (u -0.205, v 0.852) and the flag beside it.
+  const [labelX, labelZ] = toWorld(-0.205, 0.852)
+  const [flagX, flagZ] = toWorld(-0.270, 0.800)
+  for (const [cu, cv] of cabins) {
+    const [cx, cz] = toWorld(cu, cv)
+    let placed = 0
+    for (const [du, dv] of offsets) {
+      if (placed >= 2) break
+      const u = cu + du, v = cv + dv
+      if (!isLandAnywhere(u, v)) continue
+      if (gulfCoastDist(u, v) < 11) continue // too close to the surf
+      const [x, z] = toWorld(u, v)
+      const d = Math.hypot(x - cx, z - cz)
+      if (d < 6 || d > 12) continue // beside the cabin, not on it
+      if (Math.abs(x - labelX) < 18 && Math.abs(z - labelZ) < 9) continue // the lettering
+      if (Math.hypot(x - flagX, z - flagZ) < 10) continue // the Spanish flag
+      if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 7)) continue
+      out.push([x, rand() * Math.PI * 2, z])
+      placed++
+    }
   }
   return out
 }
@@ -563,8 +612,9 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   patrol(0.6280, 0.5260) // Maryland dock
   patrol(0.7800, 0.3810) // Rhode Island dock
   patrol(0.6380, 0.6360) // North Carolina dock
-  // One more redcoat just below the Rhode Island state house, next to the dock.
-  patrol(0.7660, 0.3860)
+  // One more redcoat just below the Rhode Island state house, next to the dock. Nudged a
+  // little to the right (east) so he stands clear of the "RHODE ISLAND" lettering.
+  patrol(0.7720, 0.3860)
   return { spanish, french, british, britishPatrol }
 }
 
@@ -628,7 +678,7 @@ export default function Props() {
     const { natives, buffalo } = frontierSpots()
     return {
       natGeo: nativeGeo(), bufGeo: buffaloGeo(), navyGeo: shipGeo(true), merGeo: shipGeo(false),
-      colGeo: colonistGeo(), colAnchors: colonistSpots(),
+      colGeo: colonistGeo(), colAnchors: [...colonistSpots(), ...westSettlerSpots()],
       cannonGeo: cannonGeo(), cannonAnchors: cannonSpots(),
       pirateGeo: pirateShipGeo(),
       natAnchors: natives, bufAnchors: buffalo, ships: shipSpots(),

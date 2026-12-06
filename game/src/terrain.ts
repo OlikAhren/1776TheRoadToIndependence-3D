@@ -428,6 +428,14 @@ const smooth01 = (t: number) => { const c = Math.min(1, Math.max(0, t)); return 
 // so the land eases down to the lip at the coast instead of ending in a cliff.
 const GULF_COAST_WORLD: Pt[] = GULF_WEST_RING.slice(1, -2).map(([u, v]) => toWorld(u, v))
 const GULF_COAST_DIST = (x: number, z: number) => distanceToPolyline(x, z, GULF_COAST_WORLD)
+/**
+ * Distance in world units from a sheet point to the Gulf coast west of the sheet. Points
+ * west of the sheet have no land mask, so this is the depth test used there.
+ */
+export const gulfCoastDist = (u: number, v: number): number => {
+  const [x, z] = toWorld(u, v)
+  return GULF_COAST_DIST(x, z)
+}
 
 /**
  * The best guess at the western shore of the continent: the Pacific coast, west of the Gulf coast

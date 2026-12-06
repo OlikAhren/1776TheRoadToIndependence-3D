@@ -311,9 +311,10 @@ function shipSpots() {
       az: moored ? 0 : 5 + rand() * 5,
     })
   }
-  // A British warship moored at the end of the fishing settlement's dock, under the hurricane:
-  // it stays put. The dock's planks run east and end at u = -0.058 + 9.5/310.
-  addShip(-0.027, 0.866, 'navy', 14, true)
+  // A British warship moored past the end of the fishing settlement's dock, under the hurricane:
+  // it stays put. The dock's planks run east and end at u = -0.058 + 9.5/310 = -0.027, so the
+  // ship lies just beyond the plank tip.
+  addShip(-0.018, 0.866, 'navy', 14, true)
   // Two British warships off the east coast of Florida.
   addShip(0.600, 0.712, 'navy', 16)
   addShip(0.632, 0.746, 'navy', 26)

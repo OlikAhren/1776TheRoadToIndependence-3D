@@ -5,7 +5,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { toWorld, WATER_Y } from './terrain'
 
-const CENTRE_U = -0.10, CENTRE_V = 0.885
+const CENTRE_U = -0.10, CENTRE_V = 0.925
 const R0 = 6, R1 = 34        // arm radius in world units
 const HOVER = 13            // world units above the water, so the storm clears the shoreline
 const ARMS = 2

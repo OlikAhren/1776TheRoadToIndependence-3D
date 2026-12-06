@@ -122,7 +122,7 @@ const FLORIDA = { key: 'british' as 'french' | 'spanish' | 'british' | 'north', 
 // The northern outpost, on the peninsula north-west of New Hampshire.
 const NORTH = { key: 'north' as 'french' | 'spanish' | 'british' | 'north', lines: ['BRITISH', 'TERRITORY'], px: 84, height: 16 }
 /** Where the northern outpost sits (sheet space): its fort, its flag and its lettering. */
-const NORTH_OUTPOST = { u: 0.660, v: 0.145 }
+const NORTH_OUTPOST = { u: 0.705, v: 0.205 }
 
 /**
  * The two territory words and the flags above them.
@@ -149,7 +149,7 @@ export function territoryWords(): TerritoryWord[] {
   const french = build(FRENCH, FRENCH_WORD_ANCHOR, 0, FRENCH.height / 2 + 8, true)
   french.flag = A.french
   // Florida: the flag stands centred directly above the words on the peninsula below it.
-  const florida = build(FLORIDA, A.spanish, 0, FLORIDA.height / 2 + 4, false, true)
+  const florida = build(FLORIDA, A.spanish, -5, FLORIDA.height / 2 + 4, false, true)
   // The northern outpost: the flag stands above its fort, and the words below the flag.
   const north = build(NORTH, A.north, 0, NORTH.height / 2 + 14, false, true)
   return [french, florida, north]

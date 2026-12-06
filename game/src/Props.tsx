@@ -313,6 +313,13 @@ function longhornSpots() {
     if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 11)) continue
     out.push([x, rand() * Math.PI * 2, z])
   }
+  // Three cattle grazing on the Florida peninsula.
+  for (const [u, v] of [[0.428, 0.712], [0.437, 0.732], [0.421, 0.748]] as [number, number][]) {
+    if (!isLandAt(u, v) || inlandAt(u, v) < 4) continue
+    const [x, z] = toWorld(u, v)
+    if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 11)) continue
+    out.push([x, rand() * Math.PI * 2, z])
+  }
   return out
 }
 
@@ -334,7 +341,7 @@ function fortGeo() {
  *  "Spanish Territory" lettering. */
 function fortSpots() {
   const out: [number, number, number][] = []
-  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.310, 0.828], [0.660, 0.145]]
+  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.310, 0.828], [0.705, 0.205]]
   for (const [u, v] of places) {
     // West of the sheet (u < 0) the land is Mexico, which the mask does not cover: test the real
     // Gulf-coast ring there, or the fort would be dropped as "water".
@@ -427,7 +434,7 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   // fort. Each pick() tops the list up to its target, so the targets must rise.
   pick(british, 0.44, 0.58, 0.86, 0.95, 14, 7)
   pick(british, 0.415, 0.475, 0.68, 0.83, 26, 6)
-  pick(british, 0.645, 0.700, 0.125, 0.168, 34, 5)
+  pick(british, 0.690, 0.720, 0.185, 0.228, 34, 5)
   // Five more on the southern coast, far left towards the western range.
   pick(spanish, -0.28, -0.04, 0.78, 0.84, 5, 12)
   // Ten more around the fort, between the hurricane and the western mountains.

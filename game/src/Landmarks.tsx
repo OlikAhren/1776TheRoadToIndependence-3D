@@ -621,22 +621,21 @@ function SpanishTerritoryLabel({ u, v }: { u: number; v: number }) {
 
 /**
  * A small place-name lying on the water just below an island sprite. Set in the same hand as
- * the colony and ocean names: bold Georgia, all caps, the pale sea-ink colour at the same
- * faint opacity as "ATLANTIC OCEAN" and "GULF OF MEXICO".
+ * the "French and Spanish Settlements" lettering: bold Georgia in italics, in the pale sea-ink
+ * colour at the same faint opacity as "ATLANTIC OCEAN" and "GULF OF MEXICO".
  */
 function SeaPlaceLabel({ x, z, text, size = 4.6 }: { x: number; z: number; text: string; size?: number }) {
   const { tex, aspect } = useMemo(() => {
     const px = 72
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')!
-    const font = `bold ${px}px Georgia, "Times New Roman", serif`
-    const label = text.toUpperCase()
+    const font = `italic bold ${px}px Georgia, "Times New Roman", serif`
     const setup = () => {
       ctx.font = font
-      ;(ctx as unknown as { letterSpacing: string }).letterSpacing = '10px'
+      ;(ctx as unknown as { letterSpacing: string }).letterSpacing = '4px'
     }
     setup()
-    const w = Math.ceil(ctx.measureText(label).width) + 40
+    const w = Math.ceil(ctx.measureText(text).width) + 40
     const h = Math.ceil(px * 1.6)
     canvas.width = w; canvas.height = h
     setup()
@@ -644,7 +643,7 @@ function SeaPlaceLabel({ x, z, text, size = 4.6 }: { x: number; z: number; text:
     ctx.globalAlpha = 0.4
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(label, w / 2, h / 2)
+    ctx.fillText(text, w / 2, h / 2)
     const t = new THREE.CanvasTexture(canvas)
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 8
@@ -799,7 +798,7 @@ export default function Landmarks() {
       <CubaIsland u={0.635} v={0.995} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}
       <BahamasIslands u={0.700} v={0.935} />
-      {/* Their name, in the same faint sea-ink capitals as the ocean labels. */}
+      {/* Their name, in the same italic hand as the settlements lettering. */}
       <SeaPlaceLabel x={62} z={323} text="The Bahamas" />
       {/* Cuba's name, in the same hand, just below the island. */}
       <SeaPlaceLabel x={42} z={367} text="Cuba" />

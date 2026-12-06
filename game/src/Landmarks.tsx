@@ -607,11 +607,13 @@ export default function Landmarks() {
       {/* The boat at the Rhode Island dock: a blue stripe instead of red. */}
       <RumShip u={0.848} v={0.383} stripe="#2f5f8f" />
       {/* A small fishing settlement on the Gulf coast, where the hurricane is. */}
-      <LogCabin u={-0.076} v={0.852} rot={0.25} />
-      <LogCabin u={-0.096} v={0.849} rot={-0.15} />
-      <LogCabin u={-0.116} v={0.847} rot={0.4} />
-      <LogCabin u={-0.136} v={0.845} rot={-0.3} />
-      <LogCabin u={-0.157} v={0.843} rot={0.1} />
+      <LogCabin u={-0.060} v={0.846} rot={0.25} />
+      <LogCabin u={-0.083} v={0.831} rot={-0.15} />
+      <LogCabin u={-0.106} v={0.858} rot={0.4} />
+      <LogCabin u={-0.129} v={0.836} rot={-0.3} />
+      <LogCabin u={-0.151} v={0.850} rot={0.1} />
+      <LogCabin u={-0.174} v={0.828} rot={0.5} />
+      <LogCabin u={-0.196} v={0.844} rot={-0.45} />
       {/* The settlement's dock, reaching into the Gulf. */}
       <BoatDock u={-0.058} v={0.862} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}

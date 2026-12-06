@@ -104,8 +104,9 @@ function longhornGeo() {
 
 // ---------- Ships ----------
 const SHIP_MATS = [std('#2b2e3a'), std('#6b4a2c'), std('#e9e0c4', 0.95), std('#9a2f2a'), std('#3a2a1c'), std('#c9b27a')]
-// Pirate ships: tar-black sails and a black flag on a dark hull.
-const PIRATE_MATS = [std('#2b2e3a'), std('#3a2a1c'), std('#15130f'), std('#0d0c0a'), std('#241c14'), std('#6b5a3c')]
+// Pirate ships: tar-black sails and a black flag on a dark hull. The last slot is the white
+// skull-and-crossbones painted on the flag.
+const PIRATE_MATS = [std('#2b2e3a'), std('#3a2a1c'), std('#15130f'), std('#0d0c0a'), std('#241c14'), std('#6b5a3c'), std('#e8e2d2')]
 // 0 navy hull, 1 merchant hull/deck, 2 sails, 3 red stripe/flag, 4 mast, 5 trim
 function shipGeo(navy: boolean) {
   const parts: Part[] = []; const add = mk(parts)
@@ -129,6 +130,34 @@ function shipGeo(navy: boolean) {
   add(new THREE.BoxGeometry(0.06, 0.5, 0.8), 3, [0, sh + 1.4, masts[masts.length - 1]])
   add(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 4), 4, [0, 1.4, -4.2], [Math.PI / 2 - 0.35, 0, 0])
   return mergePerMaterial(parts, SHIP_MATS.length)
+}
+
+/**
+ * A pirate ship: the merchant hull with tar-black sails, and a large black Jolly Roger at the
+ * mainmast carrying a white skull and crossbones, so the flag reads from a distance.
+ */
+function pirateShipGeo() {
+  const parts: Part[] = []; const add = mk(parts)
+  const hull = new THREE.CylinderGeometry(1.5, 0.9, 1, 6, 1)
+  add(hull, 1, [0, 0.4, 0], [0, 0, 0], [1.0, 1.0, 3.6])
+  add(new THREE.BoxGeometry(2.6, 0.1, 7.6), 5, [0, 0.9, 0])
+  const sh = 4.6
+  for (const z of [-1.4, 1.4]) {
+    add(new THREE.CylinderGeometry(0.08, 0.1, sh + 1, 5), 4, [0, (sh + 1) / 2 + 0.8, z])
+    add(new THREE.BoxGeometry(2.6, sh * 0.5, 0.08), 2, [0, 0.8 + sh * 0.62, z + 0.12])
+    add(new THREE.BoxGeometry(1.9, sh * 0.34, 0.08), 2, [0, 0.8 + sh * 1.0, z + 0.12])
+    add(new THREE.BoxGeometry(0.07, sh * 0.8, 2.1), 2, [0.12, 0.8 + sh * 0.58, z - 0.1])
+  }
+  // The Jolly Roger: a big black flag hanging from the mainmast, with a white skull and bones.
+  const flagY = sh + 2.5
+  add(new THREE.BoxGeometry(0.09, 2.6, 3.4), 3, [0.12, flagY, 1.4])
+  add(new THREE.BoxGeometry(0.12, 1.0, 1.1), 6, [0.19, flagY + 0.15, 1.3])      // skull
+  add(new THREE.BoxGeometry(0.12, 0.28, 0.42), 6, [0.19, flagY - 0.55, 1.3])     // jaw
+  for (const a of [-0.5, 0.5]) {
+    add(new THREE.BoxGeometry(0.12, 0.24, 2.4), 6, [0.19, flagY - 0.75, 1.3], [0, 0, a])
+  }
+  add(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 4), 4, [0, 1.4, -4.2], [Math.PI / 2 - 0.35, 0, 0])
+  return mergePerMaterial(parts, PIRATE_MATS.length)
 }
 
 
@@ -465,7 +494,7 @@ export default function Props() {
     const { natives, buffalo } = frontierSpots()
     return {
       natGeo: nativeGeo(), bufGeo: buffaloGeo(), navyGeo: shipGeo(true), merGeo: shipGeo(false),
-      pirateGeo: shipGeo(false),
+      pirateGeo: pirateShipGeo(),
       natAnchors: natives, bufAnchors: buffalo, ships: shipSpots(),
       gatGeo: gatorGeo(), gatAnchors: gatorSpots(),
       longhornGeo: longhornGeo(), longhornAnchors: longhornSpots(),

@@ -615,16 +615,16 @@ export default function Landmarks() {
       <LogCabin u={-0.174} v={0.828} rot={0.5} />
       <LogCabin u={-0.196} v={0.844} rot={-0.45} />
       {/* More cabins scattered along the coast to the west of the Spanish fort. */}
-      <LogCabin u={-0.330} v={0.842} rot={0.35} />
-      <LogCabin u={-0.351} v={0.856} rot={-0.2} />
-      <LogCabin u={-0.368} v={0.849} rot={0.55} />
-      <LogCabin u={-0.387} v={0.856} rot={-0.4} />
-      <LogCabin u={-0.404} v={0.859} rot={0.15} />
-      <LogCabin u={-0.423} v={0.861} rot={0.45} />
-      <LogCabin u={-0.443} v={0.863} rot={-0.3} />
-      <LogCabin u={-0.463} v={0.866} rot={0.25} />
-      <LogCabin u={-0.483} v={0.868} rot={-0.5} />
-      <LogCabin u={-0.503} v={0.870} rot={0.4} />
+      <LogCabin u={-0.330} v={0.855} rot={0.35} />
+      <LogCabin u={-0.351} v={0.845} rot={-0.2} />
+      <LogCabin u={-0.370} v={0.855} rot={0.55} />
+      <LogCabin u={-0.390} v={0.845} rot={-0.4} />
+      <LogCabin u={-0.405} v={0.865} rot={0.15} />
+      <LogCabin u={-0.425} v={0.855} rot={0.45} />
+      <LogCabin u={-0.445} v={0.865} rot={-0.3} />
+      <LogCabin u={-0.470} v={0.855} rot={0.25} />
+      <LogCabin u={-0.490} v={0.865} rot={-0.5} />
+      <LogCabin u={-0.510} v={0.855} rot={0.4} />
       {/* The settlement's dock, reaching into the Gulf. */}
       <BoatDock u={-0.058} v={0.862} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
@@ -632,7 +632,7 @@ export default function Landmarks() {
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}
       <BahamasIslands u={0.700} v={0.935} />
       {/* A Spanish flag beside the fort, between the hurricane and the western mountains. */}
-      <SpanishTerritoryLabel u={-0.245} v={0.848} />
+      <SpanishTerritoryLabel u={-0.205} v={0.852} />
       {/* A little church at the bottom-left of Pennsylvania. */}
       <Church u={0.405} v={0.489} />
       {/* A cattle pen west of North Carolina. */}

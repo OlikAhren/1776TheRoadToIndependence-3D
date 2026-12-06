@@ -313,8 +313,8 @@ function longhornSpots() {
     if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 11)) continue
     out.push([x, rand() * Math.PI * 2, z])
   }
-  // Three cattle grazing on the Florida peninsula.
-  for (const [u, v] of [[0.428, 0.712], [0.437, 0.732], [0.421, 0.748]] as [number, number][]) {
+  // Seven cattle grazing on the Florida peninsula.
+  for (const [u, v] of [[0.428, 0.712], [0.437, 0.732], [0.421, 0.748], [0.433, 0.688], [0.418, 0.772], [0.440, 0.706], [0.424, 0.782]] as [number, number][]) {
     if (!isLandAt(u, v) || inlandAt(u, v) < 4) continue
     const [x, z] = toWorld(u, v)
     if (out.some(([px, , pz]) => Math.hypot(px - x, pz - z) < 11)) continue
@@ -341,7 +341,7 @@ function fortGeo() {
  *  "Spanish Territory" lettering. */
 function fortSpots() {
   const out: [number, number, number][] = []
-  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.310, 0.828], [0.705, 0.205]]
+  const places: [number, number][] = [[-0.070, 0.805], [0.472, 0.884], [-0.270, 0.828], [0.650, 0.245]]
   for (const [u, v] of places) {
     // West of the sheet (u < 0) the land is Mexico, which the mask does not cover: test the real
     // Gulf-coast ring there, or the fort would be dropped as "water".
@@ -434,12 +434,11 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   // "British Territory" lettering, twelve more up the peninsula, and eight at the northern
   // fort. Each pick() tops the list up to its target, so the targets must rise.
   pick(british, 0.44, 0.58, 0.86, 0.95, 14, 7)
-  pick(british, 0.415, 0.475, 0.68, 0.83, 26, 6)
-  pick(british, 0.690, 0.720, 0.185, 0.228, 34, 5)
+  pick(british, 0.630, 0.700, 0.215, 0.262, 22, 5)
   // Five more on the southern coast, far left towards the western range.
   pick(spanish, -0.28, -0.04, 0.78, 0.84, 5, 12)
   // Ten more around the fort, between the hurricane and the western mountains.
-  pick(spanish, -0.345, -0.265, 0.815, 0.842, 15, 8)
+  pick(spanish, -0.305, -0.225, 0.815, 0.842, 15, 8)
   // Five French soldiers west of the "French Territory" lettering.
   pick(french, -0.02, 0.13, 0.76, 0.83, 5)
   // Three more around the French flag itself, out on the Gulf coast.
@@ -456,9 +455,14 @@ function soldierSpots(): { spanish: [number, number, number][]; french: [number,
   }
   patrol(0.700, 0.370) // Massachusetts
   patrol(0.712, 0.378) // Massachusetts
+  patrol(0.694, 0.362) // Massachusetts
+  patrol(0.706, 0.386) // Massachusetts
   patrol(0.620, 0.462) // New Jersey
+  patrol(0.632, 0.450) // New Jersey
   patrol(0.560, 0.360) // New York
   patrol(0.575, 0.365) // New York
+  patrol(0.550, 0.372) // New York
+  patrol(0.585, 0.378) // New York
   return { spanish, french, british, britishPatrol }
 }
 
@@ -595,8 +599,8 @@ export default function Props() {
     wander(frRefs.current, data.soldierAnchors.french, 1.0, WALK * 0.55, 3.5)
     // The British redcoats in Florida patrol their own ground.
     wander(brRefs.current, data.soldierAnchors.british, 1.0, WALK * 0.55, 3.5)
-    // The colonial garrisons shift about their post, but stay close to it.
-    wander(brPatrolRefs.current, data.soldierAnchors.britishPatrol, 1.0, WALK * 0.3, 1.1)
+    // The colonial garrisons hold their posts: no wandering at all (reach 0).
+    wander(brPatrolRefs.current, data.soldierAnchors.britishPatrol, 1.0, 0, 0)
     // The alligators crawl much more slowly than the buffalo walk.
     wander(gatRefs.current, data.gatAnchors, 1.1, 0.045, 2.2)
   })

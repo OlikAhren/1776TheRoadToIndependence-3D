@@ -35,7 +35,7 @@ export function landNear(u: number, v: number, du: number, dv: number, inl = 8):
  * given directly in sheet space: the land mask does not cover u < 0, so a land search would
  * clamp to the sheet's edge and give the wrong place.
  */
-const SPANISH_WEST = { u: -0.310, v: 0.800 }
+const SPANISH_WEST = { u: -0.270, v: 0.800 }
 
 let SETTLEMENTS_FLAG: FlagAnchor | null = null
 /** The Spanish flag that stands with the "French and Spanish Settlements" lettering.
@@ -122,7 +122,7 @@ const FLORIDA = { key: 'british' as 'french' | 'spanish' | 'british' | 'north', 
 // The northern outpost, on the peninsula north-west of New Hampshire.
 const NORTH = { key: 'north' as 'french' | 'spanish' | 'british' | 'north', lines: ['BRITISH', 'TERRITORY'], px: 84, height: 16 }
 /** Where the northern outpost sits (sheet space): its fort, its flag and its lettering. */
-const NORTH_OUTPOST = { u: 0.705, v: 0.205 }
+const NORTH_OUTPOST = { u: 0.650, v: 0.245 }
 
 /**
  * The two territory words and the flags above them.
@@ -151,7 +151,7 @@ export function territoryWords(): TerritoryWord[] {
   // Florida: the flag stands centred directly above the words on the peninsula below it.
   const florida = build(FLORIDA, A.spanish, -5, FLORIDA.height / 2 + 4, false, true)
   // The northern outpost: the flag stands above its fort, and the words below the flag.
-  const north = build(NORTH, A.north, 0, NORTH.height / 2 + 14, false, true)
+  const north = build(NORTH, A.north, 0, NORTH.height / 2 + 26, false, true)
   return [french, florida, north]
 }
 

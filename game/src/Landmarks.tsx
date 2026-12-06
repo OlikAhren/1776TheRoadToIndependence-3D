@@ -697,25 +697,35 @@ export default function Landmarks() {
       {/* Clouds over the Atlantic, to the right of the "ATLANTIC OCEAN" words. They are
           scattered irregularly now, pushed further out to the right, and at half the old
           opacity, so they read as thin weather over the open sea. */}
-      <Cloud u={0.935} v={0.115} height={52} scale={1.1} drift={0.8} rot={1.5} seed={111} opacity={0.1125} />
-      <Cloud u={1.005} v={0.235} height={58} scale={0.9} drift={2.6} rot={3.4} seed={112} opacity={0.1125} />
-      <Cloud u={0.955} v={0.345} height={50} scale={1.2} drift={4.2} rot={5.6} seed={113} opacity={0.1125} />
-      <Cloud u={1.040} v={0.430} height={62} scale={0.85} drift={5.8} rot={2.2} seed={114} opacity={0.1125} />
-      <Cloud u={0.985} v={0.565} height={54} scale={1.05} drift={3.4} rot={0.2} seed={115} opacity={0.1125} />
-      <Cloud u={1.020} v={0.690} height={58} scale={0.95} drift={1.3} rot={4.3} seed={116} opacity={0.1125} />
-      <Cloud u={0.945} v={0.835} height={50} scale={1.0} drift={2.2} rot={1.9} seed={117} opacity={0.1125} />
+      <Cloud u={0.935} v={0.115} height={52} scale={1.1} drift={0.8} rot={1.5} seed={111} opacity={0.084375} />
+      <Cloud u={1.005} v={0.235} height={58} scale={0.9} drift={2.6} rot={3.4} seed={112} opacity={0.084375} />
+      <Cloud u={0.955} v={0.345} height={50} scale={1.2} drift={4.2} rot={5.6} seed={113} opacity={0.084375} />
+      <Cloud u={1.040} v={0.430} height={62} scale={0.85} drift={5.8} rot={2.2} seed={114} opacity={0.084375} />
+      <Cloud u={0.985} v={0.565} height={54} scale={1.05} drift={3.4} rot={0.2} seed={115} opacity={0.084375} />
+      <Cloud u={1.020} v={0.690} height={58} scale={0.95} drift={1.3} rot={4.3} seed={116} opacity={0.084375} />
+      <Cloud u={0.945} v={0.835} height={50} scale={1.0} drift={2.2} rot={1.9} seed={117} opacity={0.084375} />
       {/* Four more clouds on the left of that group, over the water north of the words, so
           the sky is not empty between the label and the open Atlantic. */}
-      <Cloud u={0.845} v={0.145} height={50} scale={0.95} drift={1.6} rot={4.7} seed={122} opacity={0.1125} />
-      <Cloud u={0.870} v={0.245} height={56} scale={1.05} drift={3.9} rot={0.8} seed={123} opacity={0.1125} />
-      <Cloud u={0.855} v={0.355} height={48} scale={0.9} drift={5.1} rot={2.4} seed={124} opacity={0.1125} />
-      <Cloud u={0.880} v={0.450} height={58} scale={1.0} drift={2.2} rot={5.9} seed={125} opacity={0.1125} />
+      <Cloud u={0.845} v={0.145} height={50} scale={0.95} drift={1.6} rot={4.7} seed={122} opacity={0.084375} />
+      <Cloud u={0.870} v={0.245} height={56} scale={1.05} drift={3.9} rot={0.8} seed={123} opacity={0.084375} />
+      <Cloud u={0.855} v={0.355} height={48} scale={0.9} drift={5.1} rot={2.4} seed={124} opacity={0.084375} />
+      <Cloud u={0.880} v={0.450} height={58} scale={1.0} drift={2.2} rot={5.9} seed={125} opacity={0.084375} />
+      {/* Eight more of the same, way out on the far right of the Atlantic, well beyond the
+          old group and well spread so they never bunch into one another. */}
+      <Cloud u={1.250} v={0.120} height={54} scale={1.05} drift={1.4} rot={2.1} seed={126} opacity={0.084375} />
+      <Cloud u={1.330} v={0.255} height={60} scale={0.9} drift={3.2} rot={4.6} seed={127} opacity={0.084375} />
+      <Cloud u={1.255} v={0.385} height={50} scale={1.15} drift={5.0} rot={0.7} seed={128} opacity={0.084375} />
+      <Cloud u={1.400} v={0.475} height={62} scale={0.85} drift={2.6} rot={3.9} seed={129} opacity={0.084375} />
+      <Cloud u={1.290} v={0.600} height={52} scale={1.0} drift={4.3} rot={1.8} seed={130} opacity={0.084375} />
+      <Cloud u={1.470} v={0.660} height={58} scale={1.1} drift={1.9} rot={5.4} seed={131} opacity={0.084375} />
+      <Cloud u={1.320} v={0.790} height={56} scale={0.95} drift={3.7} rot={2.8} seed={132} opacity={0.084375} />
+      <Cloud u={1.560} v={0.560} height={50} scale={0.9} drift={5.5} rot={0.4} seed={133} opacity={0.084375} />
       {/* Four more clouds out past the right-hand edge of the sheet, on the open Atlantic,
           scattered and pushed further right, at the new lower opacity. */}
-      <Cloud u={1.090} v={0.285} height={54} scale={1.0} drift={1.1} rot={0.9} seed={118} opacity={0.05625} />
-      <Cloud u={1.155} v={0.455} height={60} scale={0.9} drift={2.8} rot={2.6} seed={119} opacity={0.05625} />
-      <Cloud u={1.095} v={0.605} height={50} scale={1.05} drift={4.4} rot={4.8} seed={120} opacity={0.05625} />
-      <Cloud u={1.165} v={0.700} height={58} scale={0.95} drift={5.6} rot={1.7} seed={121} opacity={0.05625} />
+      <Cloud u={1.090} v={0.285} height={54} scale={1.0} drift={1.1} rot={0.9} seed={118} opacity={0.0421875} />
+      <Cloud u={1.155} v={0.455} height={60} scale={0.9} drift={2.8} rot={2.6} seed={119} opacity={0.0421875} />
+      <Cloud u={1.095} v={0.605} height={50} scale={1.05} drift={4.4} rot={4.8} seed={120} opacity={0.0421875} />
+      <Cloud u={1.165} v={0.700} height={58} scale={0.95} drift={5.6} rot={1.7} seed={121} opacity={0.0421875} />
       {/* Cuba, drawn as an island sprite on the sea south-east of Florida. */}
       <CubaIsland u={0.635} v={0.995} />
       {/* The Bahamas: a chain of small islands, far to the east, at half the size. */}

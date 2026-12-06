@@ -260,14 +260,19 @@ function shipSpots() {
   tryAdd(0.30, 0.36, 0.94, 0.965, 1, 8, 25)
 
   // Named ships, placed by hand so they land exactly where they were asked for.
-  const addShip = (u: number, v: number, kind: ShipKind, minOff: number) => {
+  // `moored` ships are tied up: no drift radius, so they stay at their berth for good.
+  const addShip = (u: number, v: number, kind: ShipKind, minOff: number, moored = false) => {
     if (offshoreAt(u, v) < minOff) return
     const [x, z] = toWorld(u, v)
     if (out.some((s) => Math.hypot(s.x - x, s.z - z) < 22)) return
-    out.push({ x, z, kind, phase: rand() * 6.28, ax: 6 + rand() * 5, az: 5 + rand() * 5 })
+    out.push({
+      x, z, kind, phase: rand() * 6.28,
+      ax: moored ? 0 : 6 + rand() * 5,
+      az: moored ? 0 : 5 + rand() * 5,
+    })
   }
-  // A British warship standing off the fishing settlement on the Gulf coast, by the hurricane.
-  addShip(-0.035, 0.866, 'navy', 14)
+  // A British warship moored at the fishing settlement's dock, under the hurricane: it stays put.
+  addShip(-0.035, 0.866, 'navy', 14, true)
   // Two British warships off the east coast of Florida.
   addShip(0.600, 0.712, 'navy', 16)
   addShip(0.632, 0.746, 'navy', 26)
